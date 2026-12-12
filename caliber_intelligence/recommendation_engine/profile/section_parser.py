@@ -34,6 +34,9 @@ class SectionParser:
     def _match_heading(self, line: str) -> str | None:
         compact = re.sub(r"\s+", " ", line)
         for section, patterns in SECTION_PATTERNS.items():
-            if any(re.fullmatch(pattern, compact) for pattern in patterns):
-                return section
+            for pattern in patterns:
+                # Headings may carry a trailing colon or a parenthetical
+                # suffix such as dates: "WORK EXPERIENCE (2020-2023)".
+                if re.fullmatch(rf"{pattern}(?:\s*\(.*\))?\s*:?", compact):
+                    return section
         return None

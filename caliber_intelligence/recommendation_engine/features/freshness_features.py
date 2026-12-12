@@ -12,6 +12,9 @@ class FreshnessFeatures:
         now = datetime.now(timezone.utc)
         posted = job.posted_at if job.posted_at.tzinfo else job.posted_at.replace(tzinfo=timezone.utc)
         age_hours = (now - posted).total_seconds() / 3600
+        if age_hours < 0:
+            # Future-dated postings are data errors; score like missing.
+            return 0.3
         if age_hours <= 24:
             return 1.0
         if age_hours <= 72:

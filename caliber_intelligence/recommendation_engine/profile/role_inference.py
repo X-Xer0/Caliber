@@ -29,7 +29,9 @@ class RoleInference:
             score["DevOps Engineer"] += 2
 
         if not score:
-            score["Software Engineer"] = 1
+            # No text or skill evidence: carry no inferred roles instead of
+            # a confident default. Callers treat this as "no profile yet".
+            return []
 
         total = sum(score.values()) or 1
         inferred = [

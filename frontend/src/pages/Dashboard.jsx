@@ -16,48 +16,8 @@ import FilterPanel from '../components/FilterPanel';
 import { buildCsv } from '../lib/csv';
 import { formatSalary } from '../lib/format';
 import { safeJobUrl } from '../lib/jobUrl';
+import { parseTimePosted } from '../lib/timePosted';
 import '../App.css';
-
-const parseTimePosted = timePosted => {
-    if (!timePosted) return 0;
-
-    const directDate = new Date(timePosted);
-    if (!Number.isNaN(directDate.getTime())) {
-        return directDate.getTime();
-    }
-
-    const now = Date.now();
-    const timeString = timePosted.toLowerCase().trim();
-    const match = timeString.match(
-        /(\d+)\s*(minute|hour|day|week|month|year)s?\s*ago/
-    );
-
-    if (match) {
-        const value = Number.parseInt(match[1], 10);
-        const unit = match[2];
-
-        const milliseconds = {
-            minute: 60 * 1000,
-            hour: 60 * 60 * 1000,
-            day: 24 * 60 * 60 * 1000,
-            week: 7 * 24 * 60 * 60 * 1000,
-            month: 30 * 24 * 60 * 60 * 1000,
-            year: 365 * 24 * 60 * 60 * 1000,
-        };
-
-        return now - value * (milliseconds[unit] || 0);
-    }
-
-    if (timeString.includes('just now') || timeString.includes('today')) {
-        return now;
-    }
-
-    if (timeString.includes('yesterday')) {
-        return now - 24 * 60 * 60 * 1000;
-    }
-
-    return 0;
-};
 
 function Dashboard() {
     const [jobs, setJobs] = useState([]);

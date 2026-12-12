@@ -5,9 +5,10 @@ from recommendation_engine.taxonomy.utils import extract_skills_from_text
 
 class SkillExtractor:
     def extract(self, sections: dict[str, str]) -> list[str]:
+        # Extraction is set-based (taxonomy.utils), so repeating a section
+        # cannot weight it. Sections are joined once, in priority order.
         weighted_text = []
         if skills_text := sections.get("skills"):
-            weighted_text.append(skills_text)
             weighted_text.append(skills_text)
         if projects_text := sections.get("projects"):
             weighted_text.append(projects_text)

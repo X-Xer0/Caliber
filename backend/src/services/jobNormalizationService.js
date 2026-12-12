@@ -203,12 +203,20 @@ class JobNormalizationService {
   inferSeniority({ title, experienceRequired, description }) {
     const text = normalizeText(`${title} ${experienceRequired} ${description}`);
 
-    if (/intern(ship)?|trainee/.test(text)) {
+    // Word boundaries keep "international" from reading as an internship.
+    // Priority order lets a senior title win over a years keyword that
+    // also appears in the mid-level list. Mirrors SeniorityInference (Py).
+    if (/\bintern(?:ship)?s?\b/.test(text) || /\btraininee?s?\b/.test(text)) {
       return 'internship';
     }
 
-    for (const [seniority, keywords] of Object.entries(seniorityTaxonomy)) {
-      if (keywords.some(keyword => text.includes(keyword))) {
+    for (const seniority of ['senior', 'mid', 'junior', 'entry']) {
+      const keywords = seniorityTaxonomy[seniority] || [];
+      if (
+        keywords.some(keyword =>
+          new RegExp(`\\b${escapeRegExp(keyword.toLowerCase())}\\b`).test(text),
+        )
+      ) {
         return seniority;
       }
     }

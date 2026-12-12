@@ -9,6 +9,10 @@ try:
 except ImportError:  # pragma: no cover - optional dependency
     fitz = None
 
+# Bound parser work so hostile or huge PDFs cannot hang a request.
+MAX_PAGES = 10
+MAX_CHARS = 100000
+
 
 class ResumeTextExtractor:
     """Extract text from PDF resumes with a primary and fallback parser."""
@@ -26,13 +30,13 @@ class ResumeTextExtractor:
             return ""
         chunks: list[str] = []
         with fitz.open(path) as doc:
-            for page in doc:
+            for page in list(doc)[:MAX_PAGES]:
                 chunks.append(page.get_text("text"))
-        return "\n".join(chunks).strip()
+        return "\n".join(chunks).strip()[:MAX_CHARS]
 
     def _extract_with_pdfplumber(self, path: Path) -> str:
         chunks: list[str] = []
         with pdfplumber.open(path) as pdf:
-            for page in pdf.pages:
+            for page in pdf.pages[:MAX_PAGES]:
                 chunks.append(page.extract_text() or "")
-        return "\n".join(chunks).strip()
+        return "\n".join(chunks).strip()[:MAX_CHARS]
