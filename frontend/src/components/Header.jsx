@@ -69,6 +69,28 @@ export default function Header({
 
         {/* Desktop Menu */}
         <nav className="hidden sm:flex items-center gap-3">
+          <Link
+            to="/jobs"
+            className="px-4 py-2 text-slate-300 hover:text-slate-100 transition-colors"
+          >
+            Jobs
+          </Link>
+          {isAuthenticated && (
+            <Link
+              to="/dashboard"
+              className="px-4 py-2 text-slate-300 hover:text-slate-100 transition-colors"
+            >
+              Dashboard
+            </Link>
+          )}
+          {isAuthenticated && (
+            <Link
+              to="/upload"
+              className="px-4 py-2 text-slate-300 hover:text-slate-100 transition-colors"
+            >
+              Resume
+            </Link>
+          )}
           <button
             onClick={() => handleScrape('linkedin')}
             disabled={isAnyScraping}
@@ -103,6 +125,14 @@ export default function Header({
           {/* User Profile Badge - Only show when authenticated */}
           {isAuthenticated && (
             <UserProfileBadge user={user} onLogout={handleLogout} />
+          )}
+          {!isAuthenticated && (
+            <Link
+              to="/login"
+              className="px-4 py-2 text-slate-300 hover:text-slate-100 transition-colors"
+            >
+              Login
+            </Link>
           )}
         </nav>
 
@@ -166,6 +196,31 @@ export default function Header({
               <span>{scrapingNaukri ? 'Scraping...' : 'Scrape Naukri'}</span>
             </button>
             <Link
+              to="/jobs"
+              className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+              onClick={() => setShowMenu(false)}
+            >
+              Browse Jobs
+            </Link>
+            {isAuthenticated && (
+              <Link
+                to="/dashboard"
+                className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+                onClick={() => setShowMenu(false)}
+              >
+                Dashboard
+              </Link>
+            )}
+            {isAuthenticated && (
+              <Link
+                to="/upload"
+                className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+                onClick={() => setShowMenu(false)}
+              >
+                Resume
+              </Link>
+            )}
+            <Link
               to="/"
               className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
               onClick={() => setShowMenu(false)}
@@ -180,6 +235,15 @@ export default function Header({
                 <LogOut size={18} />
                 <span>Logout</span>
               </button>
+            )}
+            {!isAuthenticated && (
+              <Link
+                to="/login"
+                className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+                onClick={() => setShowMenu(false)}
+              >
+                Login
+              </Link>
             )}
           </div>
         </div>

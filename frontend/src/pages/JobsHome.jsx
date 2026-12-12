@@ -14,10 +14,9 @@ function JobsHome() {
     const [searchTerm, setSearchTerm] = useState('');
     const [showFilters, setShowFilters] = useState(false);
     const [filters, setFilters] = useState({
-        title: '',
         company: '',
         location: '',
-        source: '',
+        source: 'all',
     });
 
     // const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -112,13 +111,6 @@ function JobsHome() {
             );
         }
 
-        // Title filter
-        if (filters.title) {
-            filtered = filtered.filter(job =>
-                job.title?.toLowerCase().includes(filters.title.toLowerCase())
-            );
-        }
-
         // Company filter
         if (filters.company) {
             filtered = filtered.filter(job =>
@@ -134,7 +126,7 @@ function JobsHome() {
         }
 
         // Source filter
-        if (filters.source !== 'all') {
+        if (filters.source && filters.source !== 'all') {
             filtered = filtered.filter(job => job.source === filters.source);
         }
 
@@ -161,7 +153,7 @@ function JobsHome() {
                     `"${job.location || ''}"`,
                     `"${job.salary || ''}"`,
                     `"${job.source || ''}"`,
-                    `"${job.url || ''}"`,
+                    `"${job.jobUrl || job.url || ''}"`,
                 ].join(',')
             ),
         ].join('\n');

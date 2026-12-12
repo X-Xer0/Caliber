@@ -1,6 +1,23 @@
-import { MapPin, Briefcase, Clock, DollarSign, ExternalLink, Building2, Users, RefreshCw } from 'lucide-react';
+import {
+    MapPin,
+    Briefcase,
+    Clock,
+    DollarSign,
+    ExternalLink,
+    Building2,
+    Users,
+    RefreshCw,
+    Bookmark,
+    Check,
+} from 'lucide-react';
 
-export default function JobCard({ job }) {
+export default function JobCard({
+    job,
+    recommendation = null,
+    onSave = null,
+    onApply = null,
+    saving = false,
+}) {
     const formatDate = (dateString) => {
         if (!dateString) return 'Recently Added';
         const date = new Date(dateString);
@@ -32,6 +49,8 @@ export default function JobCard({ job }) {
 
     // Get job URL from backend field
     const jobUrl = job.jobUrl || null;
+    const recommendationReasons = recommendation?.reasons || job.recommendation?.reasons || [];
+    const recommendationScore = recommendation?.score ?? job.recommendation?.score;
 
     return (
         <div className="bg-slate-900 border border-slate-800 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 p-4 animate-slide-up">
@@ -112,6 +131,24 @@ export default function JobCard({ job }) {
                                     {job.description}
                                 </p>
                             )}
+
+                            {recommendationReasons.length > 0 && (
+                                <div className="flex flex-wrap gap-2 mt-4">
+                                    {recommendationScore !== undefined && (
+                                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-accent/15 text-accent border border-accent/30">
+                                            Match {(recommendationScore * 100).toFixed(0)}%
+                                        </span>
+                                    )}
+                                    {recommendationReasons.map(reason => (
+                                        <span
+                                            key={reason}
+                                            className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-slate-950 text-slate-300 border border-slate-800"
+                                        >
+                                            {reason}
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -125,12 +162,34 @@ export default function JobCard({ job }) {
                         </span>
                     </div>
 
+                    {typeof onSave === 'function' && (
+                        <button
+                            type="button"
+                            onClick={() => onSave(job)}
+                            disabled={saving}
+                            className="w-full lg:w-auto px-6 py-3 bg-slate-950 border border-slate-700 text-slate-200 rounded-lg text-sm hover:bg-slate-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {job.isSaved ? (
+                                <>
+                                    <Check size={16} />
+                                    Saved
+                                </>
+                            ) : (
+                                <>
+                                    <Bookmark size={16} />
+                                    Save Job
+                                </>
+                            )}
+                        </button>
+                    )}
+
                     {/* Apply Button */}
                     {jobUrl ? (
                         <a
                             href={jobUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() => onApply?.(job)}
                             className="auth-button flex items-center justify-center gap-2 text-sm w-full lg:w-auto px-6 py-3"
                         >
                             Apply Now

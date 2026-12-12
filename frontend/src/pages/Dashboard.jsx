@@ -1,30 +1,36 @@
-import { useState, useEffect } from 'react';
-import { Search, Briefcase, Zap, Filter, Download, X, ArrowUpDown, CheckCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+    Search,
+    Briefcase,
+    Zap,
+    Filter,
+    Download,
+    X,
+    CheckCircle,
+} from 'lucide-react';
 import axios from 'axios';
 import Header from '../components/Header';
 import JobCard from '../components/JobCard';
 import FilterPanel from '../components/FilterPanel';
 import '../App.css';
 
-// Utility function to parse relative time strings like "2 days ago" into timestamps
-const parseTimePosted = (timePosted) => {
+const parseTimePosted = timePosted => {
     if (!timePosted) return 0;
 
-    // If it's already a valid date string, parse it
     const directDate = new Date(timePosted);
-    if (!isNaN(directDate.getTime())) {
+    if (!Number.isNaN(directDate.getTime())) {
         return directDate.getTime();
     }
 
-    // Parse relative time strings like "2 days ago", "1 week ago", etc.
     const now = Date.now();
     const timeString = timePosted.toLowerCase().trim();
-
-    // Match patterns like "X hours/days/weeks/months ago"
-    const match = timeString.match(/(\d+)\s*(minute|hour|day|week|month|year)s?\s*ago/);
+    const match = timeString.match(
+        /(\d+)\s*(minute|hour|day|week|month|year)s?\s*ago/
+    );
 
     if (match) {
-        const value = parseInt(match[1], 10);
+        const value = Number.parseInt(match[1], 10);
         const unit = match[2];
 
         const milliseconds = {
@@ -36,20 +42,17 @@ const parseTimePosted = (timePosted) => {
             year: 365 * 24 * 60 * 60 * 1000,
         };
 
-        return now - (value * (milliseconds[unit] || 0));
+        return now - value * (milliseconds[unit] || 0);
     }
 
-    // Handle "Just now" or "Today"
     if (timeString.includes('just now') || timeString.includes('today')) {
         return now;
     }
 
-    // Handle "Yesterday"
     if (timeString.includes('yesterday')) {
-        return now - (24 * 60 * 60 * 1000);
+        return now - 24 * 60 * 60 * 1000;
     }
 
-    // Default to 0 if unparseable
     return 0;
 };
 
@@ -57,6 +60,7 @@ function Dashboard() {
     const [jobs, setJobs] = useState([]);
     const [filteredJobs, setFilteredJobs] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [dashboardLoading, setDashboardLoading] = useState(false);
     const [scrapingLinkedIn, setScrapingLinkedIn] = useState(false);
     const [scrapingNaukri, setScrapingNaukri] = useState(false);
     const [scrapingFromSearch, setScrapingFromSearch] = useState(false);
@@ -64,36 +68,29 @@ function Dashboard() {
     const [success, setSuccess] = useState(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [showFilters, setShowFilters] = useState(false);
-    const [sortBy, setSortBy] = useState('date'); // 'date', 'title', 'company', 'location'
-    const [sortOrder, setSortOrder] = useState('desc'); // 'asc' or 'desc'
+    const [sortBy, setSortBy] = useState('date');
+    const [sortOrder, setSortOrder] = useState('desc');
     const [filters, setFilters] = useState({
         company: '',
         location: '',
         source: 'all',
     });
-    const [pagination, setPagination] = useState({
-        page: 1,
-        limit: 60,
-        total: 0,
-        pages: 0,
-    });
+    const [dashboardData, setDashboardData] = useState(null);
+    const [interactionState, setInteractionState] = useState({});
 
-    // Fetch jobs on mount
     useEffect(() => {
         fetchJobs();
+        fetchDashboardData();
     }, []);
 
-    // Filter and sort jobs when dependencies change
     useEffect(() => {
         applyFiltersAndSort();
     }, [filters, jobs, sortBy, sortOrder]);
 
-    // Auto-dismiss success message
     useEffect(() => {
-        if (success) {
-            const timer = setTimeout(() => setSuccess(null), 5000);
-            return () => clearTimeout(timer);
-        }
+        if (!success) return undefined;
+        const timer = setTimeout(() => setSuccess(null), 5000);
+        return () => clearTimeout(timer);
     }, [success]);
 
     const fetchJobs = async () => {
@@ -104,19 +101,16 @@ function Dashboard() {
             const response = await axios.get('/api/jobs', {
                 params: {
                     page: 1,
-                    limit: 1000, // Fetch more jobs for better filtering
+                    limit: 1000,
                     sortBy: 'scrapedAt',
                     sortOrder: 'desc',
                 },
             });
 
-            const { jobs, pagination } = response.data.data;
-
             if (response.data.success && Array.isArray(response.data.data.jobs)) {
-                setJobs(jobs);
-                setPagination(pagination);
+                setJobs(response.data.data.jobs);
             } else {
-                setError('Invalid data structure received.');
+                setError('Invalid jobs data received from the server.');
             }
         } catch (err) {
             setError('Failed to fetch jobs. Please try again later.');
@@ -126,12 +120,30 @@ function Dashboard() {
         }
     };
 
-    const handleSearchSubmit = async (e) => {
-        e?.preventDefault();
+    const fetchDashboardData = async () => {
+        setDashboardLoading(true);
+
+        try {
+            const response = await axios.get('/api/profile/dashboard');
+            if (response.data.success) {
+                setDashboardData(response.data.data);
+            }
+        } catch (err) {
+            console.error('Error fetching dashboard data:', err);
+        } finally {
+            setDashboardLoading(false);
+        }
+    };
+
+    const refreshDashboard = async () => {
+        await Promise.all([fetchJobs(), fetchDashboardData()]);
+    };
+
+    const handleSearchSubmit = async event => {
+        event?.preventDefault();
 
         if (!searchTerm.trim()) {
             setError('Please enter a search query');
-            setTimeout(() => setError(null), 3000);
             return;
         }
 
@@ -140,23 +152,17 @@ function Dashboard() {
             setError(null);
             setSuccess(null);
 
-            // Parse search input: use comma to separate job title and location
-            // Examples: "frontend" -> only title, "frontend, delhi" -> title + location
             const parts = searchTerm.trim().split(',').map(part => part.trim());
-            const keyword = parts[0]; // First part is the job title
-            const location = parts[1] || ''; // Second part is location (if provided)
+            const keyword = parts[0];
+            const location = parts[1] || undefined;
 
-            console.log(`🔍 Triggering scrape for: "${keyword}"${location ? ` in "${location}"` : ' (all locations)'}`);
-
-            // Call the scrape all endpoint to scrape both sources
             const response = await axios.post('/api/scrape/all', {
                 keyword,
-                location: location || undefined, // Send undefined if no location to let backend handle it
+                location,
                 maxPages: 1,
             });
 
             if (response.data.success) {
-                // Clear filters
                 setFilters({
                     company: '',
                     location: '',
@@ -164,20 +170,22 @@ function Dashboard() {
                 });
                 setShowFilters(false);
 
-                // Fetch updated jobs
-                await fetchJobs();
+                await refreshDashboard();
 
-                // Show success message
                 const linkedInCount = response.data.data?.linkedin?.saved || 0;
                 const naukriCount = response.data.data?.naukri?.saved || 0;
                 const totalCount = linkedInCount + naukriCount;
 
-                setSuccess(`Successfully scraped ${totalCount} jobs (LinkedIn: ${linkedInCount}, Naukri: ${naukriCount})`);
+                setSuccess(
+                    `Successfully scraped ${totalCount} jobs (LinkedIn: ${linkedInCount}, Naukri: ${naukriCount})`
+                );
             } else {
-                setError('Scraping failed — please try again.');
+                setError('Scraping failed. Please try again.');
             }
         } catch (err) {
-            setError(`Failed to scrape jobs. ${err.response?.data?.message || err.message || ''}`);
+            setError(
+                `Failed to scrape jobs. ${err.response?.data?.message || err.message || ''}`
+            );
             console.error('Scraping error:', err);
         } finally {
             setScrapingFromSearch(false);
@@ -186,7 +194,6 @@ function Dashboard() {
 
     const triggerScrape = async source => {
         try {
-            // Set scraping state for specific source only
             if (source === 'linkedin') {
                 setScrapingLinkedIn(true);
             } else if (source === 'naukri') {
@@ -196,48 +203,26 @@ function Dashboard() {
             setError(null);
             setSuccess(null);
 
-            // Use search term or default values
             const keyword = searchTerm || 'Software Engineer';
-            const location = 'Remote';
-
-            let response;
-
-            if (source === 'linkedin') {
-                response = await axios.post(`/api/scrape/linkedin`, {
-                    keyword,
-                    location,
-                });
-            } else if (source === 'naukri') {
-                response = await axios.post(`/api/scrape/naukri`, {
-                    keyword,
-                    location,
-                });
-            }
+            const response = await axios.post(`/api/scrape/${source}`, {
+                keyword,
+                location: 'India',
+            });
 
             if (response.data.success) {
-                // Clear all filters and search
-                setSearchTerm('');
-                setFilters({
-                    company: '',
-                    location: '',
-                    source: 'all',
-                });
-                setShowFilters(false);
-
-                // Refetch jobs to show new data
-                await fetchJobs();
-
-                // Show success message
-                const jobCount = response.data.count || response.data.data?.length || 'New';
-                setSuccess(`Successfully scraped ${jobCount} jobs from ${source.charAt(0).toUpperCase() + source.slice(1)}!`);
+                await refreshDashboard();
+                setSuccess(
+                    `Successfully scraped ${response.data.count || 0} jobs from ${source.charAt(0).toUpperCase() + source.slice(1)}.`
+                );
             } else {
-                setError('Scraping failed — server did not return success.');
+                setError('Scraping failed. Please try again.');
             }
         } catch (err) {
-            setError(`Failed to scrape ${source} jobs. ${err.response?.data?.message || ''}`);
+            setError(
+                `Failed to scrape ${source} jobs. ${err.response?.data?.message || ''}`
+            );
             console.error(err);
         } finally {
-            // Clear scraping state for specific source
             if (source === 'linkedin') {
                 setScrapingLinkedIn(false);
             } else if (source === 'naukri') {
@@ -249,62 +234,56 @@ function Dashboard() {
     const applyFiltersAndSort = () => {
         let filtered = [...jobs];
 
-        // Company filter
         if (filters.company) {
-            const filterLower = filters.company.toLowerCase();
-            filtered = filtered.filter(job => {
-                const company = (job.company || job.company_name || '').toLowerCase();
-                return company.includes(filterLower);
-            });
-        }
-
-        // Location filter
-        if (filters.location) {
+            const needle = filters.company.toLowerCase();
             filtered = filtered.filter(job =>
-                job.location?.toLowerCase().includes(filters.location.toLowerCase())
+                (job.company || '').toLowerCase().includes(needle)
             );
         }
 
-        // Source filter
-        if (filters.source && filters.source !== 'all') {
-            filtered = filtered.filter(job => job.source?.toLowerCase() === filters.source.toLowerCase());
+        if (filters.location) {
+            const needle = filters.location.toLowerCase();
+            filtered = filtered.filter(job =>
+                (job.location || '').toLowerCase().includes(needle)
+            );
         }
 
-        // Apply sorting
-        filtered.sort((a, b) => {
-            let compareA, compareB;
+        if (filters.source && filters.source !== 'all') {
+            filtered = filtered.filter(
+                job => job.source?.toLowerCase() === filters.source.toLowerCase()
+            );
+        }
+
+        filtered.sort((left, right) => {
+            let compareLeft;
+            let compareRight;
 
             switch (sortBy) {
                 case 'title':
-                    compareA = (a.title || a.job_title || '').toLowerCase();
-                    compareB = (b.title || b.job_title || '').toLowerCase();
+                    compareLeft = (left.title || '').toLowerCase();
+                    compareRight = (right.title || '').toLowerCase();
                     break;
                 case 'company':
-                    compareA = (a.company || a.company_name || '').toLowerCase();
-                    compareB = (b.company || b.company_name || '').toLowerCase();
+                    compareLeft = (left.company || '').toLowerCase();
+                    compareRight = (right.company || '').toLowerCase();
                     break;
                 case 'location':
-                    compareA = (a.location || '').toLowerCase();
-                    compareB = (b.location || '').toLowerCase();
+                    compareLeft = (left.location || '').toLowerCase();
+                    compareRight = (right.location || '').toLowerCase();
                     break;
                 case 'date':
                 default:
-                    // Use ONLY timePosted field for date sorting
-                    compareA = parseTimePosted(a.timePosted);
-                    compareB = parseTimePosted(b.timePosted);
+                    compareLeft = parseTimePosted(left.timePosted || left.postedAt);
+                    compareRight = parseTimePosted(right.timePosted || right.postedAt);
                     break;
             }
 
-            if (compareA < compareB) return sortOrder === 'asc' ? -1 : 1;
-            if (compareA > compareB) return sortOrder === 'asc' ? 1 : -1;
+            if (compareLeft < compareRight) return sortOrder === 'asc' ? -1 : 1;
+            if (compareLeft > compareRight) return sortOrder === 'asc' ? 1 : -1;
             return 0;
         });
 
         setFilteredJobs(filtered);
-    };
-
-    const handleFilterChange = newFilters => {
-        setFilters(newFilters);
     };
 
     const clearAllFilters = () => {
@@ -316,66 +295,130 @@ function Dashboard() {
         setShowFilters(false);
     };
 
-    const toggleSort = (field) => {
-        if (sortBy === field) {
-            // Toggle sort order if same field
-            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-        } else {
-            // Set new field with default desc order
-            setSortBy(field);
-            setSortOrder('desc');
-        }
-    };
-
-    const hasActiveFilters = () => {
-        return filters.company || filters.location || (filters.source && filters.source !== 'all');
-    };
+    const hasActiveFilters =
+        filters.company || filters.location || filters.source !== 'all';
 
     const exportToCSV = () => {
         if (filteredJobs.length === 0) {
             setError('No jobs to export');
-            setTimeout(() => setError(null), 3000);
             return;
         }
 
         const headers = ['Title', 'Company', 'Location', 'Salary', 'Source', 'URL'];
         const csvContent = [
             headers.join(','),
-            ...filteredJobs.map(job => {
-                // Handle field name variations
-                const title = job.title || job.job_title || 'N/A';
-                const company = job.company || job.company_name || 'N/A';
-                const location = job.location || 'N/A';
-                const salary = job.salary || 'Not disclosed';
-                const source = job.source || 'Unknown';
-                // Use correct backend field name: jobUrl (camelCase)
-                const jobUrl = job.jobUrl || job.url || job.job_url || job.link || 'N/A';
-
-                return [
-                    `"${title.replace(/"/g, '""')}"`,
-                    `"${company.replace(/"/g, '""')}"`,
-                    `"${location.replace(/"/g, '""')}"`,
-                    `"${salary.replace(/"/g, '""')}"`,
-                    `"${source.replace(/"/g, '""')}"`,
-                    `"${jobUrl.replace(/"/g, '""')}"`,
-                ].join(',');
-            }),
+            ...filteredJobs.map(job =>
+                [
+                    `"${(job.title || 'N/A').replace(/"/g, '""')}"`,
+                    `"${(job.company || 'N/A').replace(/"/g, '""')}"`,
+                    `"${(job.location || 'N/A').replace(/"/g, '""')}"`,
+                    `"${(job.salary || 'Not disclosed').replace(/"/g, '""')}"`,
+                    `"${(job.source || 'Unknown').replace(/"/g, '""')}"`,
+                    `"${(job.jobUrl || 'N/A').replace(/"/g, '""')}"`,
+                ].join(',')
+            ),
         ].join('\n');
 
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `caliber-jobs-${new Date().toISOString().split('T')[0]}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `caliber-jobs-${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
         window.URL.revokeObjectURL(url);
 
-        setSuccess(`Exported ${filteredJobs.length} jobs to CSV!`);
+        setSuccess(`Exported ${filteredJobs.length} jobs to CSV.`);
     };
 
-    const isAnyScraping = scrapingLinkedIn || scrapingNaukri || scrapingFromSearch;
+    const syncJobState = (jobId, updates) => {
+        setJobs(current =>
+            current.map(job =>
+                job._id === jobId ? { ...job, ...updates } : job
+            )
+        );
+
+        setDashboardData(current =>
+            {
+                if (!current) return current;
+
+                const nextSavedIds =
+                    typeof updates.isSaved === 'boolean'
+                        ? updates.isSaved
+                            ? [...new Set([...(current.savedJobIds || []), jobId])]
+                            : (current.savedJobIds || []).filter(id => id !== jobId)
+                        : current.savedJobIds || [];
+
+                const nextAppliedIds =
+                    typeof updates.isApplied === 'boolean'
+                        ? updates.isApplied
+                            ? [...new Set([...(current.appliedJobIds || []), jobId])]
+                            : (current.appliedJobIds || []).filter(id => id !== jobId)
+                        : current.appliedJobIds || [];
+
+                return {
+                    ...current,
+                    recommendations: (current.recommendations || []).map(item =>
+                        item.job?._id === jobId
+                            ? { ...item, job: { ...item.job, ...updates } }
+                            : item
+                    ),
+                    savedJobIds: nextSavedIds,
+                    appliedJobIds: nextAppliedIds,
+                    metrics: {
+                        ...current.metrics,
+                        saved: nextSavedIds.length,
+                        applied: nextAppliedIds.length,
+                    },
+                };
+            }
+        );
+    };
+
+    const setInteractionBusy = (jobId, value) => {
+        setInteractionState(current => ({
+            ...current,
+            [jobId]: value,
+        }));
+    };
+
+    const handleToggleSave = async job => {
+        const nextActive = !job.isSaved;
+
+        try {
+            setInteractionBusy(job._id, true);
+            await axios.post('/api/profile/interactions', {
+                jobId: job._id,
+                type: 'saved',
+                active: nextActive,
+            });
+            syncJobState(job._id, { isSaved: nextActive });
+        } catch (err) {
+            setError('Failed to update saved jobs.');
+            console.error('Save interaction error:', err);
+        } finally {
+            setInteractionBusy(job._id, false);
+        }
+    };
+
+    const handleApply = async job => {
+        if (job.isApplied) return;
+
+        try {
+            await axios.post('/api/profile/interactions', {
+                jobId: job._id,
+                type: 'applied',
+                active: true,
+            });
+            syncJobState(job._id, { isApplied: true });
+        } catch (err) {
+            console.error('Apply interaction error:', err);
+        }
+    };
+
+    const isAnyScraping =
+        scrapingLinkedIn || scrapingNaukri || scrapingFromSearch;
 
     return (
         <div className="min-h-screen bg-slate-950 flex flex-col">
@@ -385,9 +428,7 @@ function Dashboard() {
                 scrapingNaukri={scrapingNaukri}
             />
 
-            {/* Main Content */}
             <main className="flex-1 max-w-7xl mx-auto px-4 py-8 w-full">
-                {/* Success Alert */}
                 {success && (
                     <div className="mb-6 p-4 bg-slate-900 border border-slate-800 text-slate-100 rounded-lg animate-fade-in flex items-center gap-3">
                         <CheckCircle size={20} className="flex-shrink-0 text-accent" />
@@ -401,7 +442,6 @@ function Dashboard() {
                     </div>
                 )}
 
-                {/* Error Alert */}
                 {error && (
                     <div className="mb-6 p-4 bg-slate-900 border border-slate-800 text-rose-500 rounded-lg animate-fade-in flex items-center gap-3">
                         <span className="flex-1">{error}</span>
@@ -414,10 +454,8 @@ function Dashboard() {
                     </div>
                 )}
 
-                {/* Search and Actions */}
                 <div className="mb-8">
                     <div className="flex flex-col sm:flex-row gap-4 mb-6">
-                        {/* Search Bar with Submit Button */}
                         <form
                             onSubmit={handleSearchSubmit}
                             className="flex gap-2 flex-[2]"
@@ -429,16 +467,11 @@ function Dashboard() {
                                 />
                                 <input
                                     type="text"
-                                    placeholder="e.g., 'frontend' or 'frontend, delhi' to scrape jobs..."
+                                    placeholder="Search and scrape: 'frontend' or 'frontend, delhi'"
                                     className="w-full px-4 pl-10 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition-all"
                                     value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    onChange={event => setSearchTerm(event.target.value)}
                                     disabled={scrapingFromSearch}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                            handleSearchSubmit(e);
-                                        }
-                                    }}
                                 />
                                 {searchTerm && !scrapingFromSearch && (
                                     <button
@@ -469,11 +502,10 @@ function Dashboard() {
                             </button>
                         </form>
 
-                        {/* Sort Dropdown */}
                         <select
                             value={`${sortBy}-${sortOrder}`}
-                            onChange={(e) => {
-                                const [field, order] = e.target.value.split('-');
+                            onChange={event => {
+                                const [field, order] = event.target.value.split('-');
                                 setSortBy(field);
                                 setSortOrder(order);
                             }}
@@ -489,7 +521,6 @@ function Dashboard() {
                             <option value="location-desc">Location Z-A</option>
                         </select>
 
-                        {/* Filters Button */}
                         <button
                             onClick={() => setShowFilters(!showFilters)}
                             className={`px-4 py-2.5 font-medium rounded-lg transition-all flex items-center gap-2 text-sm ${showFilters
@@ -499,26 +530,18 @@ function Dashboard() {
                         >
                             <Filter size={16} />
                             Filters
-                            {hasActiveFilters() && (
-                                <span className="bg-rose-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold">
-                                    {[filters.company, filters.location, filters.source !== 'all' ? filters.source : null].filter(Boolean).length}
-                                </span>
-                            )}
                         </button>
 
-                        {/* Clear Filters */}
-                        {hasActiveFilters() && (
+                        {hasActiveFilters && (
                             <button
                                 onClick={clearAllFilters}
                                 className="px-4 py-2.5 bg-slate-900 border border-slate-700 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center gap-2 text-sm"
-                                title="Clear all filters"
                             >
                                 <X size={16} />
                                 Reset
                             </button>
                         )}
 
-                        {/* Export Button */}
                         <button
                             onClick={exportToCSV}
                             disabled={filteredJobs.length === 0}
@@ -529,115 +552,138 @@ function Dashboard() {
                         </button>
                     </div>
 
-                    {/* Active Filters Indicator */}
-                    {hasActiveFilters() && (
-                        <div className="flex flex-wrap gap-2 mb-4">
-                            {filters.company && (
-                                <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 rounded-lg text-sm">
-                                    <span className="text-slate-500">Company:</span> {filters.company}
-                                    <button
-                                        onClick={() => setFilters({ ...filters, company: '' })}
-                                        className="text-slate-400 hover:text-slate-100 transition-colors"
-                                    >
-                                        <X size={14} />
-                                    </button>
-                                </span>
-                            )}
-                            {filters.location && (
-                                <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 rounded-lg text-sm">
-                                    <span className="text-slate-500">Location:</span> {filters.location}
-                                    <button
-                                        onClick={() => setFilters({ ...filters, location: '' })}
-                                        className="text-slate-400 hover:text-slate-100 transition-colors"
-                                    >
-                                        <X size={14} />
-                                    </button>
-                                </span>
-                            )}
-                            {filters.source && filters.source !== 'all' && (
-                                <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 rounded-lg text-sm">
-                                    <span className="text-slate-500">Source:</span> {filters.source.charAt(0).toUpperCase() + filters.source.slice(1)}
-                                    <button
-                                        onClick={() => setFilters({ ...filters, source: 'all' })}
-                                        className="text-slate-400 hover:text-slate-100 transition-colors"
-                                    >
-                                        <X size={14} />
-                                    </button>
-                                </span>
-                            )}
-                        </div>
-                    )}
-
-                    {/* Filter Panel */}
                     {showFilters && (
                         <FilterPanel
                             filters={filters}
-                            onFilterChange={handleFilterChange}
+                            onFilterChange={setFilters}
                         />
                     )}
                 </div>
 
-                {/* Stats */}
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-8">
                     <div className="bg-slate-900 border border-slate-800 rounded-lg shadow-md p-4 text-center">
                         <div className="text-3xl font-bold text-accent">
-                            {filteredJobs.length}
+                            {dashboardData?.metrics?.jobsFound ?? jobs.length}
                         </div>
-                        <div className="text-slate-400 mt-1 text-sm">
-                            {hasActiveFilters() ? 'Filtered Jobs' : 'Total Jobs'}
-                        </div>
+                        <div className="text-slate-400 mt-1 text-sm">Active Jobs</div>
                     </div>
                     <div className="bg-slate-900 border border-slate-800 rounded-lg shadow-md p-4 text-center">
                         <div className="text-3xl font-bold text-accent">
-                            {jobs.length}
+                            {dashboardData?.metrics?.saved ?? 0}
                         </div>
-                        <div className="text-slate-400 mt-1 text-sm">All Jobs</div>
+                        <div className="text-slate-400 mt-1 text-sm">Saved Jobs</div>
                     </div>
                     <div className="bg-slate-900 border border-slate-800 rounded-lg shadow-md p-4 text-center">
                         <div className="text-3xl font-bold text-accent">
-                            {new Set(jobs.map(j => j.company).filter(Boolean)).size}
+                            {dashboardData?.metrics?.applied ?? 0}
                         </div>
-                        <div className="text-slate-400 mt-1 text-sm">Companies</div>
+                        <div className="text-slate-400 mt-1 text-sm">Applied</div>
                     </div>
                     <div className="bg-slate-900 border border-slate-800 rounded-lg shadow-md p-4 text-center">
                         <div className="text-3xl font-bold text-accent">
-                            {new Set(jobs.map(j => j.source).filter(Boolean)).size}
+                            {dashboardData?.profile?.profileCompletion ?? 0}%
                         </div>
-                        <div className="text-slate-400 mt-1 text-sm">Sources</div>
+                        <div className="text-slate-400 mt-1 text-sm">Profile Strength</div>
                     </div>
                 </div>
 
-                {/* Scraping State */}
+                <section className="mb-10 bg-slate-900 border border-slate-800 rounded-lg shadow-md p-6">
+                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
+                        <div>
+                            <h2 className="text-xl font-semibold text-slate-100">
+                                Personalized Matches
+                            </h2>
+                            <p className="text-sm text-slate-400 mt-1">
+                                Resume-driven recommendations from the intelligence engine.
+                            </p>
+                        </div>
+                        {dashboardData?.hasProfile ? (
+                            <div className="text-sm text-slate-400">
+                                {(dashboardData?.recommendations || []).length} recommendation
+                                {(dashboardData?.recommendations || []).length === 1 ? '' : 's'}
+                            </div>
+                        ) : (
+                            <Link
+                                to="/upload"
+                                className="inline-flex items-center justify-center px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent/90 transition-colors text-sm font-medium"
+                            >
+                                Upload Resume
+                            </Link>
+                        )}
+                    </div>
+
+                    {dashboardLoading && (
+                        <div className="text-center py-8 text-slate-400">
+                            Loading your recommendations...
+                        </div>
+                    )}
+
+                    {!dashboardLoading && !dashboardData?.hasProfile && (
+                        <div className="border border-dashed border-slate-700 rounded-lg p-8 text-center">
+                            <Briefcase className="mx-auto text-slate-600 mb-4" size={40} />
+                            <p className="text-slate-300 mb-2">
+                                Upload your resume to unlock personalized matches.
+                            </p>
+                            <p className="text-sm text-slate-500">
+                                We’ll extract your skills, infer likely roles, and rank the latest jobs against your profile.
+                            </p>
+                        </div>
+                    )}
+
+                    {!dashboardLoading &&
+                        dashboardData?.hasProfile &&
+                        (dashboardData?.recommendations || []).length === 0 && (
+                            <div className="border border-dashed border-slate-700 rounded-lg p-8 text-center">
+                                <p className="text-slate-300 mb-2">
+                                    Your profile is ready, but we need more jobs to rank.
+                                </p>
+                                <p className="text-sm text-slate-500">
+                                    Scrape a fresh batch from LinkedIn or Naukri and your feed will update here.
+                                </p>
+                            </div>
+                        )}
+
+                    {!dashboardLoading &&
+                        (dashboardData?.recommendations || []).length > 0 && (
+                            <div className="grid grid-cols-1 gap-4">
+                                {dashboardData.recommendations.map(item => (
+                                    <JobCard
+                                        key={item.job._id}
+                                        job={item.job}
+                                        recommendation={item}
+                                        onSave={handleToggleSave}
+                                        onApply={handleApply}
+                                        saving={Boolean(interactionState[item.job._id])}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                </section>
+
                 {isAnyScraping && (
                     <div className="mb-6 p-6 bg-slate-900 border border-slate-800 rounded-lg animate-fade-in">
                         <div className="flex items-center justify-center gap-3">
                             <Zap className="animate-spin text-accent" size={24} />
                             <span className="text-slate-300 font-medium">
-                                {scrapingFromSearch && 'Fetching latest jobs from LinkedIn & Naukri...'}
-                                {scrapingLinkedIn && 'Scraping LinkedIn jobs...'}
-                                {scrapingNaukri && 'Scraping Naukri jobs...'}
-                                {' This may take a moment.'}
+                                Fetching jobs from LinkedIn and Naukri. This may take a moment.
                             </span>
                         </div>
                     </div>
                 )}
 
-                {/* Loading State */}
                 {loading && !isAnyScraping && (
                     <div className="text-center py-16">
                         <Zap className="animate-spin mx-auto text-accent mb-4" size={48} />
                         <p className="text-slate-100 text-lg font-medium">Loading jobs...</p>
-                        <p className="text-slate-400 text-sm mt-2">Please wait while we fetch the latest listings</p>
                     </div>
                 )}
 
-                {/* Empty State - No Jobs at All */}
                 {!loading && !isAnyScraping && jobs.length === 0 && (
                     <div className="text-center py-16 bg-slate-900 border border-slate-800 rounded-lg shadow-md">
                         <Briefcase className="mx-auto text-slate-700 mb-4" size={64} />
                         <h3 className="text-xl font-semibold text-slate-100 mb-2">No Jobs Found</h3>
                         <p className="text-slate-400 mb-6">
-                            Get started by scraping jobs from LinkedIn or Naukri
+                            Get started by scraping jobs from LinkedIn or Naukri.
                         </p>
                         <div className="flex justify-center gap-4">
                             <button
@@ -660,13 +706,12 @@ function Dashboard() {
                     </div>
                 )}
 
-                {/* Empty State - No Filtered Results */}
                 {!loading && !isAnyScraping && jobs.length > 0 && filteredJobs.length === 0 && (
                     <div className="text-center py-16 bg-slate-900 border border-slate-800 rounded-lg shadow-md">
                         <Search className="mx-auto text-slate-700 mb-4" size={64} />
                         <h3 className="text-xl font-semibold text-slate-100 mb-2">No Matching Jobs</h3>
                         <p className="text-slate-400 mb-4">
-                            We couldn't find any jobs matching your search criteria
+                            We couldn&apos;t find any jobs matching your filters.
                         </p>
                         <button
                             onClick={clearAllFilters}
@@ -678,30 +723,28 @@ function Dashboard() {
                     </div>
                 )}
 
-                {/* Jobs Grid */}
                 {!loading && !isAnyScraping && filteredJobs.length > 0 && (
                     <>
-                        <div className="mb-4 text-sm text-slate-400">
-                            Showing {filteredJobs.length} of {jobs.length} jobs
-                            {sortBy !== 'date' && (
-                                <span className="ml-2">
-                                    • Sorted by {sortBy} ({sortOrder === 'asc' ? 'A-Z' : 'Z-A'})
-                                </span>
-                            )}
+                        <div className="mb-4 flex items-center justify-between gap-4">
+                            <div className="text-sm text-slate-400">
+                                Showing {filteredJobs.length} of {jobs.length} collected jobs
+                            </div>
+                            <div className="text-sm text-slate-500">
+                                Sort: {sortBy} ({sortOrder})
+                            </div>
                         </div>
                         <div className="grid grid-cols-1 gap-4 animate-slide-up">
                             {filteredJobs.map(job => (
-                                <JobCard key={job._id || job.id || Math.random()} job={job} />
+                                <JobCard key={job._id} job={job} onApply={handleApply} />
                             ))}
                         </div>
                     </>
                 )}
             </main>
 
-            {/* Footer */}
             <footer className="bg-slate-900 border-t border-slate-800 py-6 mt-auto">
                 <div className="max-w-7xl mx-auto px-4 text-center text-slate-400">
-                    <p>&copy; 2026 Caliber Job Scraper. All rights reserved.</p>
+                    <p>&copy; 2026 Caliber. All rights reserved.</p>
                 </div>
             </footer>
         </div>
