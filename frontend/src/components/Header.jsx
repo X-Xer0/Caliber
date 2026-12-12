@@ -51,6 +51,18 @@ export default function Header({
           >
             Resume
           </Link>
+          <Link
+            to="/saved"
+            className="px-4 py-2 text-slate-300 hover:text-slate-100 transition-colors"
+          >
+            Saved
+          </Link>
+          <Link
+            to="/profile"
+            className="px-4 py-2 text-slate-300 hover:text-slate-100 transition-colors"
+          >
+            Profile
+          </Link>
           <button
             onClick={() => handleScrape('linkedin')}
             disabled={isAnyScraping}
@@ -141,6 +153,20 @@ export default function Header({
               onClick={() => setShowMenu(false)}
             >
               Resume
+            </Link>
+            <Link
+              to="/saved"
+              className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+              onClick={() => setShowMenu(false)}
+            >
+              Saved
+            </Link>
+            <Link
+              to="/profile"
+              className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+              onClick={() => setShowMenu(false)}
+            >
+              Profile
             </Link>
             <Link
               to="/"

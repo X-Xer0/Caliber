@@ -37,6 +37,12 @@ function Dashboard() {
         company: '',
         location: '',
         source: 'all',
+        roleFamily: '',
+        remoteType: '',
+        employmentType: '',
+        seniority: '',
+        salaryMin: '',
+        salaryMax: '',
     });
     const [dashboardData, setDashboardData] = useState(null);
     const [interactionState, setInteractionState] = useState({});
@@ -122,24 +128,59 @@ function Dashboard() {
             const keyword = parts[0];
             const location = parts[1] || undefined;
 
-            const response = await axios.post('/api/scrape/all', {
-                keyword,
-                location,
-                maxPages: 1,
-            });
+            // Async run: start, then poll status until done/failed.
+            let runId;
+            try {
+                const startResponse = await axios.post('/api/scrape/all', {
+                    keyword,
+                    location,
+                    maxPages: 1,
+                    async: true,
+                });
+                runId = startResponse.data.data?.runId;
+            } catch (startError) {
+                if (startError.response?.status === 409) {
+                    runId = startError.response.data?.data?.runId;
+                    setSuccess('A scrape is already running — waiting for it to finish.');
+                } else {
+                    throw startError;
+                }
+            }
 
-            if (response.data.success) {
+            if (!runId) {
+                setError('Scraping failed. Please try again.');
+                return;
+            }
+
+            let runResults = null;
+            for (let attempt = 0; attempt < 150; attempt += 1) {
+                const statusResponse = await axios.get(`/api/scrape/status/${runId}`);
+                const run = statusResponse.data.data;
+                if (run.status === 'done' || run.status === 'failed') {
+                    runResults = run.results;
+                    break;
+                }
+                await new Promise(resolve => setTimeout(resolve, 2000));
+            }
+
+            if (runResults) {
                 setFilters({
                     company: '',
                     location: '',
                     source: 'all',
+                    roleFamily: '',
+                    remoteType: '',
+                    employmentType: '',
+                    seniority: '',
+                    salaryMin: '',
+                    salaryMax: '',
                 });
                 setShowFilters(false);
 
                 await refreshDashboard();
 
-                const linkedInCount = response.data.data?.linkedin?.saved || 0;
-                const naukriCount = response.data.data?.naukri?.saved || 0;
+                const linkedInCount = runResults.linkedin?.saved || 0;
+                const naukriCount = runResults.naukri?.saved || 0;
                 const totalCount = linkedInCount + naukriCount;
 
                 setSuccess(
@@ -217,6 +258,36 @@ function Dashboard() {
         if (filters.source && filters.source !== 'all') {
             filtered = filtered.filter(
                 job => job.source?.toLowerCase() === filters.source.toLowerCase()
+            );
+        }
+
+        if (filters.roleFamily) {
+            filtered = filtered.filter(job => job.roleFamily === filters.roleFamily);
+        }
+
+        if (filters.remoteType) {
+            filtered = filtered.filter(job => job.remoteType === filters.remoteType);
+        }
+
+        if (filters.employmentType) {
+            filtered = filtered.filter(job => job.employmentType === filters.employmentType);
+        }
+
+        if (filters.seniority) {
+            filtered = filtered.filter(job => job.seniority === filters.seniority);
+        }
+
+        const salaryMinValue = Number(filters.salaryMin);
+        if (filters.salaryMin && Number.isFinite(salaryMinValue)) {
+            filtered = filtered.filter(
+                job => typeof job.salaryMax === 'number' && job.salaryMax >= salaryMinValue
+            );
+        }
+
+        const salaryMaxValue = Number(filters.salaryMax);
+        if (filters.salaryMax && Number.isFinite(salaryMaxValue)) {
+            filtered = filtered.filter(
+                job => typeof job.salaryMin === 'number' && job.salaryMin <= salaryMaxValue
             );
         }
 
@@ -416,6 +487,8 @@ function Dashboard() {
                         <CheckCircle size={20} className="flex-shrink-0 text-accent" />
                         <span>{success}</span>
                         <button
+                            type="button"
+                            aria-label="Dismiss"
                             onClick={() => setSuccess(null)}
                             className="ml-auto text-slate-400 hover:text-slate-100"
                         >
@@ -428,6 +501,8 @@ function Dashboard() {
                     <div className="mb-6 p-4 bg-slate-900 border border-slate-800 text-rose-500 rounded-lg animate-fade-in flex items-center gap-3">
                         <span className="flex-1">{error}</span>
                         <button
+                            type="button"
+                            aria-label="Dismiss"
                             onClick={() => setError(null)}
                             className="text-slate-400 hover:text-slate-100"
                         >
@@ -458,6 +533,7 @@ function Dashboard() {
                                 {searchTerm && !scrapingFromSearch && (
                                     <button
                                         type="button"
+                                        aria-label="Clear search"
                                         onClick={() => setSearchTerm('')}
                                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-100 transition-colors"
                                     >

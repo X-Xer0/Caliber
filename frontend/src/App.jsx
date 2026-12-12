@@ -3,6 +3,9 @@ import Homepage from './pages/Homepage';
 import Dashboard from './pages/Dashboard';
 import JobsHome from './pages/JobsHome';
 import PDFUpload from './pages/PDFUpload';
+import Saved from './pages/Saved';
+import Profile from './pages/Profile';
+import JobDetail from './pages/JobDetail';
 
 function App() {
   return (
@@ -12,6 +15,9 @@ function App() {
         <Route path="/jobs" element={<JobsHome />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/upload" element={<PDFUpload />} />
+        <Route path="/saved" element={<Saved />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/jobs/:id" element={<JobDetail />} />
 
         {/* Former sign-in pages: single-user app has no accounts. */}
         <Route path="/login" element={<Navigate to="/dashboard" replace />} />

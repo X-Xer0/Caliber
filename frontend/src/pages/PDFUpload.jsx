@@ -148,7 +148,7 @@ export default function PDFUploader() {
               </div>
 
               <div
-                className={`relative group border-2 border-dashed rounded-lg p-10 transition-colors flex flex-col items-center justify-center gap-4 ${
+                className={`relative group border-2 border-dashed rounded-lg p-10 transition-colors flex flex-col items-center justify-center gap-4 focus-within:ring-2 focus-within:ring-accent ${
                   file
                     ? 'border-accent bg-accent/5'
                     : 'border-slate-800 hover:border-slate-700'
@@ -157,6 +157,7 @@ export default function PDFUploader() {
                 <input
                   type="file"
                   accept=".pdf"
+                  aria-label="Upload resume PDF"
                   onChange={onFileChange}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />

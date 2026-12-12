@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
     MapPin,
     Briefcase,
@@ -10,6 +11,7 @@ import {
     RefreshCw,
     Bookmark,
     Check,
+    Copy,
 } from 'lucide-react';
 import { formatSalary } from '../lib/format';
 import { safeJobUrl } from '../lib/jobUrl';
@@ -24,6 +26,7 @@ export default function JobCard({
 }) {
     const cardRef = useRef(null);
     const viewedRef = useRef(false);
+    const [copied, setCopied] = useState(false);
 
     useEffect(() => {
         if (typeof onView !== 'function' || !cardRef.current) return undefined;
@@ -87,7 +90,9 @@ export default function JobCard({
                         <div className="flex-1">
                             {/* Job Title */}
                             <h3 className="text-xl font-bold text-slate-100 hover:text-accent transition-colors leading-tight">
-                                {job.title || job.job_title || 'Job Title Not Available'}
+                                <Link to={`/jobs/${job._id}`} className="hover:text-accent">
+                                    {job.title || job.job_title || 'Job Title Not Available'}
+                                </Link>
                             </h3>
 
                             {/* Company Name */}
@@ -206,6 +211,25 @@ export default function JobCard({
                                     Save Job
                                 </>
                             )}
+                        </button>
+                    )}
+
+                    {jobUrl && (
+                        <button
+                            type="button"
+                            onClick={async () => {
+                                try {
+                                    await navigator.clipboard.writeText(jobUrl);
+                                    setCopied(true);
+                                    setTimeout(() => setCopied(false), 2000);
+                                } catch {
+                                    setCopied(false);
+                                }
+                            }}
+                            className="w-full lg:w-auto px-6 py-3 bg-slate-950 border border-slate-700 text-slate-200 rounded-lg text-sm hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+                        >
+                            {copied ? <Check size={16} /> : <Copy size={16} />}
+                            {copied ? 'Copied' : 'Copy link'}
                         </button>
                     )}
 
