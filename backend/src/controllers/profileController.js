@@ -66,6 +66,19 @@ class ProfileController {
     }
   }
 
+  async getSaved(req, res, next) {
+    try {
+      const library = await profileService.getSavedLibrary();
+
+      res.status(200).json({
+        success: true,
+        data: library,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async updateInteraction(req, res, next) {
     try {
       const result = await profileService.recordInteraction(req.body || {});

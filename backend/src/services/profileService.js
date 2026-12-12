@@ -235,16 +235,18 @@ class ProfileService {
 
     const isActive = active !== false && active !== 'false';
     const field = interactionFieldMap[type];
-    const update =
-      !isActive
-        ? {
-            $pull: { [field]: jobId },
-            $set: { 'activity.lastActiveAt': new Date() },
-          }
-        : {
-            $addToSet: { [field]: jobId },
-            $set: { 'activity.lastActiveAt': new Date() },
-          };
+    const update = !isActive
+      ? {
+          $pull: { [field]: jobId, 'activity.entries': { jobId, type } },
+          $set: { 'activity.lastActiveAt': new Date() },
+        }
+      : {
+          $addToSet: { [field]: jobId },
+          $push: {
+            'activity.entries': { jobId, type, at: new Date() },
+          },
+          $set: { 'activity.lastActiveAt': new Date() },
+        };
 
     const localProfile = await LocalProfile.findOneAndUpdate(
       { key: LOCAL_PROFILE_KEY },
@@ -449,6 +451,58 @@ class ProfileService {
       savedJobIds: (localProfile.activity?.savedJobIds || []).map(value => String(value)),
       viewedJobIds: (localProfile.activity?.viewedJobIds || []).map(value => String(value)),
       appliedJobIds: (localProfile.activity?.appliedJobIds || []).map(value => String(value)),
+    };
+  }
+
+  async getSavedLibrary() {
+    const localProfile = await this.getLocalProfile();
+    const activity = localProfile.activity || {};
+
+    // Latest timestamp per (job, type); ids without entries (created
+    // before entry tracking) still surface with a null timestamp.
+    const latestByKey = new Map();
+    for (const entry of activity.entries || []) {
+      const key = `${String(entry.jobId)}:${entry.type}`;
+      const at = entry.at ? new Date(entry.at).getTime() : 0;
+      if (!latestByKey.has(key) || at > latestByKey.get(key).at) {
+        latestByKey.set(key, { jobId: String(entry.jobId), type: entry.type, at: at || null });
+      }
+    }
+
+    const collect = (type, ids) => {
+      const byJob = new Map();
+      for (const id of ids || []) {
+        const jobId = String(id);
+        byJob.set(jobId, latestByKey.get(`${jobId}:${type}`)?.at ?? null);
+      }
+      return [...byJob.entries()].map(([jobId, at]) => ({ jobId, at }));
+    };
+
+    const savedRefs = collect('saved', activity.savedJobIds);
+    const appliedRefs = collect('applied', activity.appliedJobIds);
+    const viewedRefs = collect('viewed', activity.viewedJobIds);
+
+    const allIds = [
+      ...new Set([...savedRefs, ...appliedRefs, ...viewedRefs].map(ref => ref.jobId)),
+    ];
+    const jobs = allIds.length
+      ? await Job.find({ _id: { $in: allIds } }).lean()
+      : [];
+    const jobsById = new Map(jobs.map(job => [String(job._id), job]));
+
+    const withJobs = refs =>
+      refs
+        .filter(ref => jobsById.has(ref.jobId))
+        .sort((a, b) => (b.at || 0) - (a.at || 0))
+        .map(ref => ({
+          job: jobsById.get(ref.jobId),
+          at: ref.at ? new Date(ref.at).toISOString() : null,
+        }));
+
+    return {
+      saved: withJobs(savedRefs),
+      applied: withJobs(appliedRefs),
+      viewed: withJobs(viewedRefs),
     };
   }
 }

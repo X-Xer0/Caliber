@@ -143,6 +143,20 @@ class JobService {
     if (employmentType) query.employmentType = employmentType;
     const seniority = enumFilter(filters.seniority, SENIORITY_VALUES, 'seniority');
     if (seniority) query.seniority = seniority;
+    // Salary overlap: keep jobs whose [salaryMin, salaryMax] intersects
+    // the requested range. Undisclosed salaries (null) never match.
+    if (filters.salaryMin !== undefined) {
+      if (typeof filters.salaryMin !== 'number' || filters.salaryMin < 0) {
+        throw new AppError('Invalid salaryMin filter', 400);
+      }
+      query.salaryMax = { $gte: filters.salaryMin };
+    }
+    if (filters.salaryMax !== undefined) {
+      if (typeof filters.salaryMax !== 'number' || filters.salaryMax < 0) {
+        throw new AppError('Invalid salaryMax filter', 400);
+      }
+      query.salaryMin = { $lte: filters.salaryMax };
+    }
 
     // Smart search across Title, Company, and Location
     if (filters.search) {

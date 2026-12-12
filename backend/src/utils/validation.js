@@ -65,6 +65,17 @@ export function parsePage(value) {
   return parsed;
 }
 
+export function parseSalaryRange(value, name) {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new AppError(`${name} must be a non-negative amount`, 400);
+  }
+  return Math.trunc(parsed);
+}
+
 export function parseLimit(value, fallback = 60) {
   if (value === undefined || value === null || value === '') {
     return fallback;

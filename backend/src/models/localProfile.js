@@ -80,11 +80,23 @@ const profileSchema = new Schema(
   { _id: false },
 );
 
+const activityEntrySchema = new Schema(
+  {
+    jobId: { type: Schema.Types.ObjectId, ref: 'Job', required: true },
+    type: { type: String, enum: ['saved', 'viewed', 'applied'], required: true },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false },
+);
+
 const activitySchema = new Schema(
   {
     viewedJobIds: [{ type: Schema.Types.ObjectId, ref: 'Job' }],
     savedJobIds: [{ type: Schema.Types.ObjectId, ref: 'Job' }],
     appliedJobIds: [{ type: Schema.Types.ObjectId, ref: 'Job' }],
+    // Timestamped history behind the saved/applied library. The id
+    // arrays above stay authoritative for counts and membership.
+    entries: { type: [activityEntrySchema], default: [] },
     lastActiveAt: {
       type: Date,
     },

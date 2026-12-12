@@ -6,6 +6,7 @@ import {
   parseLimit,
   parseMaxPages,
   parsePage,
+  parseSalaryRange,
   requireKeyword,
   stringQuery,
 } from '../src/utils/validation.js';
@@ -58,6 +59,20 @@ describe('parsePage and parseLimit', () => {
     assert.equal(parseLimit('1000', 60), 200);
     assert.equal(parseLimit('0', 60), 1);
     assert.throws(() => parseLimit('abc', 60), /limit/);
+  });
+});
+
+describe('parseSalaryRange (salary facet gate)', () => {
+  it('accepts absent and valid amounts', () => {
+    assert.equal(parseSalaryRange(undefined, 'salaryMin'), undefined);
+    assert.equal(parseSalaryRange('1200000', 'salaryMin'), 1200000);
+    assert.equal(parseSalaryRange('0', 'salaryMax'), 0);
+  });
+
+  it('rejects negatives and non-numeric values', () => {
+    for (const bad of ['-5', 'abc', '1e999']) {
+      assert.throws(() => parseSalaryRange(bad, 'salaryMin'), /salaryMin/, `value ${bad}`);
+    }
   });
 });
 

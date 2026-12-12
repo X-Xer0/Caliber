@@ -25,4 +25,10 @@ router.post(
   scrapeController.scrapeAll.bind(scrapeController),
 );
 
+// GET /api/scrape/status/:runId - Poll an async scrape run
+router.get(
+  '/status/:runId',
+  scrapeController.getScrapeStatus.bind(scrapeController),
+);
+
 export default router;

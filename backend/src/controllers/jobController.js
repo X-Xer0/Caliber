@@ -3,6 +3,7 @@ import {
   parseDaysOld,
   parseLimit,
   parsePage,
+  parseSalaryRange,
   stringQuery,
 } from '../utils/validation.js';
 
@@ -22,6 +23,14 @@ class JobController {
         employmentType: stringQuery(req.query.employmentType, 'employmentType'),
         seniority: stringQuery(req.query.seniority, 'seniority'),
         search: stringQuery(req.query.search, 'search'),
+        salaryMin: parseSalaryRange(
+          stringQuery(req.query.salaryMin, 'salaryMin'),
+          'salaryMin',
+        ),
+        salaryMax: parseSalaryRange(
+          stringQuery(req.query.salaryMax, 'salaryMax'),
+          'salaryMax',
+        ),
       };
 
       const options = {

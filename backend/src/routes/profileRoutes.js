@@ -15,6 +15,7 @@ router.get(
   profileController.getRecommendations.bind(profileController),
 );
 router.get('/dashboard', profileController.getDashboard.bind(profileController));
+router.get('/saved', profileController.getSaved.bind(profileController));
 router.post(
   '/interactions',
   mutationLimiter,
