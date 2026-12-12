@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import {
@@ -14,6 +14,7 @@ export default function PDFUploader() {
   const [file, setFile] = useState(null);
   const [status, setStatus] = useState({ type: 'idle', message: '' });
   const [result, setResult] = useState(null);
+  const viewedJobIdsRef = useRef(new Set());
 
   const onFileChange = event => {
     const selected = event.target.files[0];
@@ -58,6 +59,64 @@ export default function PDFUploader() {
     }
   };
 
+  const syncRecommendationJob = (jobId, updates) => {
+    setResult(current =>
+      current
+        ? {
+            ...current,
+            recommendations: (current.recommendations || []).map(item =>
+              item.job?._id === jobId
+                ? { ...item, job: { ...item.job, ...updates } }
+                : item,
+            ),
+          }
+        : current,
+    );
+  };
+
+  const handleToggleSave = async job => {
+    const nextActive = !job.isSaved;
+    try {
+      await axios.post('/api/profile/interactions', {
+        jobId: job._id,
+        type: 'saved',
+        active: nextActive,
+      });
+      syncRecommendationJob(job._id, { isSaved: nextActive });
+    } catch (err) {
+      console.error('Save interaction error:', err);
+      setStatus({ type: 'error', message: 'Failed to update saved jobs.' });
+    }
+  };
+
+  const handleApply = async job => {
+    if (job.isApplied) return;
+    try {
+      await axios.post('/api/profile/interactions', {
+        jobId: job._id,
+        type: 'applied',
+        active: true,
+      });
+      syncRecommendationJob(job._id, { isApplied: true });
+    } catch (err) {
+      console.error('Apply interaction error:', err);
+    }
+  };
+
+  const handleView = async job => {
+    if (!job?._id || viewedJobIdsRef.current.has(job._id)) return;
+    viewedJobIdsRef.current.add(job._id);
+    try {
+      await axios.post('/api/profile/interactions', {
+        jobId: job._id,
+        type: 'viewed',
+        active: true,
+      });
+    } catch (err) {
+      console.error('View interaction error:', err);
+    }
+  };
+
   const profile = result?.profile;
   const parsedResume = result?.parsedResume;
   const recommendations = result?.recommendations || [];
@@ -83,8 +142,8 @@ export default function PDFUploader() {
                   Upload Resume
                 </h2>
                 <p className="text-sm text-slate-400">
-                  PDF only. Your extracted profile is stored on your account and
-                  used to rank jobs for future sessions.
+                  PDF only. Your extracted profile is stored in your local
+                  profile and used to rank jobs for future sessions.
                 </p>
               </div>
 
@@ -286,6 +345,9 @@ export default function PDFUploader() {
                     key={item.job._id}
                     job={item.job}
                     recommendation={item}
+                    onSave={handleToggleSave}
+                    onApply={handleApply}
+                    onView={handleView}
                   />
                 ))}
               </div>

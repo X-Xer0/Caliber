@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
     Search,
@@ -13,6 +13,9 @@ import axios from 'axios';
 import Header from '../components/Header';
 import JobCard from '../components/JobCard';
 import FilterPanel from '../components/FilterPanel';
+import { buildCsv } from '../lib/csv';
+import { formatSalary } from '../lib/format';
+import { safeJobUrl } from '../lib/jobUrl';
 import '../App.css';
 
 const parseTimePosted = timePosted => {
@@ -77,6 +80,8 @@ function Dashboard() {
     });
     const [dashboardData, setDashboardData] = useState(null);
     const [interactionState, setInteractionState] = useState({});
+    const [totalJobs, setTotalJobs] = useState(null);
+    const viewedJobIdsRef = useRef(new Set());
 
     useEffect(() => {
         fetchJobs();
@@ -109,6 +114,7 @@ function Dashboard() {
 
             if (response.data.success && Array.isArray(response.data.data.jobs)) {
                 setJobs(response.data.data.jobs);
+                setTotalJobs(response.data.data.pagination?.total ?? null);
             } else {
                 setError('Invalid jobs data received from the server.');
             }
@@ -305,19 +311,17 @@ function Dashboard() {
         }
 
         const headers = ['Title', 'Company', 'Location', 'Salary', 'Source', 'URL'];
-        const csvContent = [
-            headers.join(','),
-            ...filteredJobs.map(job =>
-                [
-                    `"${(job.title || 'N/A').replace(/"/g, '""')}"`,
-                    `"${(job.company || 'N/A').replace(/"/g, '""')}"`,
-                    `"${(job.location || 'N/A').replace(/"/g, '""')}"`,
-                    `"${(job.salary || 'Not disclosed').replace(/"/g, '""')}"`,
-                    `"${(job.source || 'Unknown').replace(/"/g, '""')}"`,
-                    `"${(job.jobUrl || 'N/A').replace(/"/g, '""')}"`,
-                ].join(',')
-            ),
-        ].join('\n');
+        const csvContent = buildCsv(
+            headers,
+            filteredJobs.map(job => [
+                job.title || 'N/A',
+                job.company || 'N/A',
+                job.location || 'N/A',
+                formatSalary(job),
+                job.source || 'Unknown',
+                safeJobUrl(job.jobUrl),
+            ]),
+        );
 
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = window.URL.createObjectURL(blob);
@@ -402,6 +406,21 @@ function Dashboard() {
         }
     };
 
+    const handleView = async job => {
+        if (!job?._id || viewedJobIdsRef.current.has(job._id)) return;
+        viewedJobIdsRef.current.add(job._id);
+
+        try {
+            await axios.post('/api/profile/interactions', {
+                jobId: job._id,
+                type: 'viewed',
+                active: true,
+            });
+        } catch (err) {
+            console.error('View interaction error:', err);
+        }
+    };
+
     const handleApply = async job => {
         if (job.isApplied) return;
 
@@ -419,6 +438,9 @@ function Dashboard() {
 
     const isAnyScraping =
         scrapingLinkedIn || scrapingNaukri || scrapingFromSearch;
+
+    const savedIdSet = new Set(dashboardData?.savedJobIds || []);
+    const appliedIdSet = new Set(dashboardData?.appliedJobIds || []);
 
     return (
         <div className="min-h-screen bg-slate-950 flex flex-col">
@@ -653,6 +675,7 @@ function Dashboard() {
                                         recommendation={item}
                                         onSave={handleToggleSave}
                                         onApply={handleApply}
+                                        onView={handleView}
                                         saving={Boolean(interactionState[item.job._id])}
                                     />
                                 ))}
@@ -727,7 +750,7 @@ function Dashboard() {
                     <>
                         <div className="mb-4 flex items-center justify-between gap-4">
                             <div className="text-sm text-slate-400">
-                                Showing {filteredJobs.length} of {jobs.length} collected jobs
+                                Showing {filteredJobs.length} of {totalJobs ?? jobs.length} jobs
                             </div>
                             <div className="text-sm text-slate-500">
                                 Sort: {sortBy} ({sortOrder})
@@ -735,7 +758,18 @@ function Dashboard() {
                         </div>
                         <div className="grid grid-cols-1 gap-4 animate-slide-up">
                             {filteredJobs.map(job => (
-                                <JobCard key={job._id} job={job} onApply={handleApply} />
+                                <JobCard
+                                    key={job._id}
+                                    job={{
+                                        ...job,
+                                        isSaved: job.isSaved ?? savedIdSet.has(job._id),
+                                        isApplied: job.isApplied ?? appliedIdSet.has(job._id),
+                                    }}
+                                    onSave={handleToggleSave}
+                                    onApply={handleApply}
+                                    onView={handleView}
+                                    saving={Boolean(interactionState[job._id])}
+                                />
                             ))}
                         </div>
                     </>

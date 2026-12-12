@@ -4,6 +4,9 @@ import axios from 'axios';
 import Header from '../components/Header';
 import JobCard from '../components/JobCard';
 import FilterPanel from '../components/FilterPanel';
+import { buildCsv } from '../lib/csv';
+import { formatSalary } from '../lib/format';
+import { safeJobUrl } from '../lib/jobUrl';
 import '../App.css';
 
 function JobsHome() {
@@ -18,8 +21,6 @@ function JobsHome() {
         location: '',
         source: 'all',
     });
-
-    // const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
     // Fetch jobs on mount
     useEffect(() => {
@@ -48,10 +49,10 @@ function JobsHome() {
                 },
             });
 
-            const { jobs } = response.data.data;
+            const payload = response.data?.data;
 
-            if (response.data.success && Array.isArray(response.data.data.jobs)) {
-                setJobs(jobs);
+            if (response.data.success && Array.isArray(payload?.jobs)) {
+                setJobs(payload.jobs);
             } else {
                 setError('Invalid data structure received.');
             }
@@ -144,19 +145,17 @@ function JobsHome() {
         }
 
         const headers = ['Title', 'Company', 'Location', 'Salary', 'Source', 'URL'];
-        const csvContent = [
-            headers.join(','),
-            ...filteredJobs.map(job =>
-                [
-                    `"${job.title || ''}"`,
-                    `"${job.company || ''}"`,
-                    `"${job.location || ''}"`,
-                    `"${job.salary || ''}"`,
-                    `"${job.source || ''}"`,
-                    `"${job.jobUrl || job.url || ''}"`,
-                ].join(',')
-            ),
-        ].join('\n');
+        const csvContent = buildCsv(
+            headers,
+            filteredJobs.map(job => [
+                job.title || '',
+                job.company || '',
+                job.location || '',
+                formatSalary(job),
+                job.source || '',
+                safeJobUrl(job.jobUrl),
+            ]),
+        );
 
         const blob = new Blob([csvContent], { type: 'text/csv' });
         const url = window.URL.createObjectURL(blob);

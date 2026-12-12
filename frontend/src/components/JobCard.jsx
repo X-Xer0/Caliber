@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
     MapPin,
     Briefcase,
@@ -10,14 +11,39 @@ import {
     Bookmark,
     Check,
 } from 'lucide-react';
+import { formatSalary } from '../lib/format';
+import { safeJobUrl } from '../lib/jobUrl';
 
 export default function JobCard({
     job,
     recommendation = null,
     onSave = null,
     onApply = null,
+    onView = null,
     saving = false,
 }) {
+    const cardRef = useRef(null);
+    const viewedRef = useRef(false);
+
+    useEffect(() => {
+        if (typeof onView !== 'function' || !cardRef.current) return undefined;
+
+        const observer = new IntersectionObserver(
+            entries => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting && !viewedRef.current) {
+                        viewedRef.current = true;
+                        onView(job);
+                        observer.disconnect();
+                    }
+                });
+            },
+            { threshold: 0.4 },
+        );
+
+        observer.observe(cardRef.current);
+        return () => observer.disconnect();
+    }, [job, onView]);
     const formatDate = (dateString) => {
         if (!dateString) return 'Recently Added';
         const date = new Date(dateString);
@@ -47,13 +73,13 @@ export default function JobCard({
         return colors[source?.toLowerCase()] || colors.default;
     };
 
-    // Get job URL from backend field
-    const jobUrl = job.jobUrl || null;
+    // Get job URL from backend field (https LinkedIn/Naukri hosts only)
+    const jobUrl = safeJobUrl(job.jobUrl);
     const recommendationReasons = recommendation?.reasons || job.recommendation?.reasons || [];
     const recommendationScore = recommendation?.score ?? job.recommendation?.score;
 
     return (
-        <div className="bg-slate-900 border border-slate-800 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 p-4 animate-slide-up">
+        <div ref={cardRef} className="bg-slate-900 border border-slate-800 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 p-4 animate-slide-up">
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
                 {/* Main Content */}
                 <div className="lg:col-span-3">
@@ -86,7 +112,7 @@ export default function JobCard({
                                 <div className="flex items-center gap-2 text-slate-400">
                                     <DollarSign size={16} className="text-accent flex-shrink-0" />
                                     <span className="line-clamp-1">
-                                        {job.salary || 'Not disclosed'}
+                                        {formatSalary(job)}
                                     </span>
                                 </div>
 
