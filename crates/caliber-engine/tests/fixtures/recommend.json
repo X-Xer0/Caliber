@@ -1,0 +1,347 @@
+{
+  "now": "2026-12-12T13:26:50.121520+00:00",
+  "payload": {
+    "user_profile": {
+      "user_id": "local",
+      "preferred_roles": [
+        "Machine Learning Engineer"
+      ],
+      "preferred_role_families": [
+        "Machine Learning / AI"
+      ],
+      "skills": [
+        "Python",
+        "PyTorch",
+        "NLP"
+      ],
+      "preferred_locations": [
+        "Bengaluru"
+      ],
+      "remote_preferences": [
+        "remote",
+        "hybrid"
+      ],
+      "employment_types": [
+        "internship",
+        "full_time"
+      ],
+      "seniority": "entry",
+      "resume_text": "",
+      "behavior_weights": {
+        "role_family_weights": {
+          "Machine Learning / AI": 0.8
+        },
+        "skill_weights": {
+          "Python": 0.5
+        }
+      }
+    },
+    "jobs": [
+      {
+        "role_family": "Machine Learning / AI",
+        "location_city": "Bengaluru",
+        "location_country": null,
+        "remote_type": "hybrid",
+        "employment_type": "internship",
+        "seniority": "internship",
+        "skills": [
+          "Python",
+          "PyTorch",
+          "NLP"
+        ],
+        "description": "",
+        "posted_at": "2026-12-12T07:26:50.121520+00:00",
+        "source": "linkedin",
+        "salary_min": null,
+        "salary_max": null,
+        "is_active": true,
+        "canonical_job_id": null,
+        "job_id": "j1",
+        "title": "AI/ML Intern",
+        "company": "Alpha Labs"
+      },
+      {
+        "role_family": "Backend",
+        "location_city": "Pune",
+        "location_country": null,
+        "remote_type": "onsite",
+        "employment_type": "full_time",
+        "seniority": "senior",
+        "skills": [
+          "Java",
+          "SQL"
+        ],
+        "description": "",
+        "posted_at": "2026-12-09T13:26:50.121520+00:00",
+        "source": "linkedin",
+        "salary_min": null,
+        "salary_max": null,
+        "is_active": true,
+        "canonical_job_id": null,
+        "job_id": "j2",
+        "title": "Senior Java Backend Engineer",
+        "company": "Beta Systems"
+      },
+      {
+        "role_family": "Machine Learning / AI",
+        "location_city": null,
+        "location_country": null,
+        "remote_type": "remote",
+        "employment_type": "full_time",
+        "seniority": "junior",
+        "skills": [
+          "Python",
+          "SQL"
+        ],
+        "description": "",
+        "posted_at": "2026-12-10T11:26:50.121520+00:00",
+        "source": "linkedin",
+        "salary_min": null,
+        "salary_max": null,
+        "is_active": true,
+        "canonical_job_id": "dup-1",
+        "job_id": "j3",
+        "title": "Machine Learning Engineer",
+        "company": "Alpha Labs"
+      },
+      {
+        "role_family": "Machine Learning / AI",
+        "location_city": null,
+        "location_country": null,
+        "remote_type": "remote",
+        "employment_type": "full_time",
+        "seniority": "junior",
+        "skills": [
+          "Python",
+          "SQL"
+        ],
+        "description": "",
+        "posted_at": "2026-12-10T11:26:50.121520+00:00",
+        "source": "linkedin",
+        "salary_min": null,
+        "salary_max": null,
+        "is_active": true,
+        "canonical_job_id": "dup-1",
+        "job_id": "j4",
+        "title": "Machine Learning Engineer",
+        "company": "Alpha Labs"
+      },
+      {
+        "role_family": "Data",
+        "location_city": "Mumbai",
+        "location_country": null,
+        "remote_type": "onsite",
+        "employment_type": "full_time",
+        "seniority": "entry",
+        "skills": [
+          "SQL",
+          "Pandas"
+        ],
+        "description": "",
+        "posted_at": "2026-12-04T05:26:50.121520+00:00",
+        "source": "naukri",
+        "salary_min": null,
+        "salary_max": null,
+        "is_active": true,
+        "canonical_job_id": null,
+        "job_id": "j5",
+        "title": "Data Analyst",
+        "company": "Delta"
+      },
+      {
+        "role_family": "Unknown",
+        "location_city": null,
+        "location_country": null,
+        "remote_type": "unknown",
+        "employment_type": "full_time",
+        "seniority": "unknown",
+        "skills": [
+          "Python"
+        ],
+        "description": "",
+        "posted_at": null,
+        "source": "naukri",
+        "salary_min": null,
+        "salary_max": null,
+        "is_active": true,
+        "canonical_job_id": null,
+        "job_id": "j6",
+        "title": "Software Engineer",
+        "company": "Epsilon"
+      },
+      {
+        "role_family": "Machine Learning / AI",
+        "location_city": "Bengaluru",
+        "location_country": null,
+        "remote_type": "hybrid",
+        "employment_type": "full_time",
+        "seniority": "junior",
+        "skills": [
+          "PyTorch",
+          "Python"
+        ],
+        "description": "",
+        "posted_at": "2026-12-11T07:26:50.121520+00:00",
+        "source": "linkedin",
+        "salary_min": null,
+        "salary_max": null,
+        "is_active": true,
+        "canonical_job_id": null,
+        "job_id": "a2",
+        "title": "ML Engineer Alpha Two",
+        "company": "Alpha Labs"
+      },
+      {
+        "role_family": "Machine Learning / AI",
+        "location_city": "Bengaluru",
+        "location_country": null,
+        "remote_type": "remote",
+        "employment_type": "full_time",
+        "seniority": "junior",
+        "skills": [
+          "NLP"
+        ],
+        "description": "",
+        "posted_at": "2026-12-08T09:26:50.121520+00:00",
+        "source": "linkedin",
+        "salary_min": null,
+        "salary_max": null,
+        "is_active": true,
+        "canonical_job_id": null,
+        "job_id": "a3",
+        "title": "AI Engineer Alpha Three",
+        "company": "Alpha Labs"
+      }
+    ],
+    "top_k": 5
+  },
+  "expected": {
+    "job_ids": [
+      "a2",
+      "j1",
+      "j6",
+      "a3",
+      "j3"
+    ],
+    "items": [
+      {
+        "job_id": "a2",
+        "score": 0.850813,
+        "features": {
+          "role_score": 0.7456521739130435,
+          "skill_score": 1.0,
+          "experience_score": 0.75,
+          "location_score": 1.0,
+          "remote_score": 1.0,
+          "freshness_score": 0.8,
+          "behavior_score": 0.58,
+          "source_quality_score": 0.9,
+          "semantic_score": 0.0,
+          "extra": {
+            "role_family": "Machine Learning / AI"
+          }
+        },
+        "reasons": [
+          "Matches your PyTorch, Python skills",
+          "Fits your preferred Machine Learning / AI roles",
+          "Fits your current experience level",
+          "Matches your hybrid work preference"
+        ]
+      },
+      {
+        "job_id": "j1",
+        "score": 0.849639,
+        "features": {
+          "role_score": 0.6716216216216216,
+          "skill_score": 1.0,
+          "experience_score": 0.75,
+          "location_score": 1.0,
+          "remote_score": 1.0,
+          "freshness_score": 1.0,
+          "behavior_score": 0.5466666666666666,
+          "source_quality_score": 0.9,
+          "semantic_score": 0.0,
+          "extra": {
+            "role_family": "Machine Learning / AI"
+          }
+        },
+        "reasons": [
+          "Matches your Python, PyTorch, NLP skills",
+          "Fits your preferred Machine Learning / AI roles",
+          "Fits your current experience level",
+          "Matches your hybrid work preference"
+        ]
+      },
+      {
+        "job_id": "j6",
+        "score": 0.467286,
+        "features": {
+          "role_score": 0.2571428571428571,
+          "skill_score": 1.0,
+          "experience_score": 0.75,
+          "location_score": 0.0,
+          "remote_score": 0.0,
+          "freshness_score": 0.3,
+          "behavior_score": 0.2,
+          "source_quality_score": 0.85,
+          "semantic_score": 0.0,
+          "extra": {
+            "role_family": "Unknown"
+          }
+        },
+        "reasons": [
+          "Matches your Python skills",
+          "Fits your current experience level"
+        ]
+      },
+      {
+        "job_id": "a3",
+        "score": 0.800463,
+        "features": {
+          "role_score": 0.7562500000000001,
+          "skill_score": 1.0,
+          "experience_score": 0.75,
+          "location_score": 0.8,
+          "remote_score": 1.0,
+          "freshness_score": 0.55,
+          "behavior_score": 0.48,
+          "source_quality_score": 0.9,
+          "semantic_score": 0.0,
+          "extra": {
+            "role_family": "Machine Learning / AI"
+          }
+        },
+        "reasons": [
+          "Matches your NLP skills",
+          "Fits your preferred Machine Learning / AI roles",
+          "Fits your current experience level",
+          "Matches your remote work preference"
+        ]
+      },
+      {
+        "job_id": "j3",
+        "score": 0.727733,
+        "features": {
+          "role_score": 1.0,
+          "skill_score": 0.3333333333333333,
+          "experience_score": 0.75,
+          "location_score": 0.8,
+          "remote_score": 1.0,
+          "freshness_score": 0.8,
+          "behavior_score": 0.58,
+          "source_quality_score": 0.9,
+          "semantic_score": 0.0,
+          "extra": {
+            "role_family": "Machine Learning / AI"
+          }
+        },
+        "reasons": [
+          "Fits your preferred Machine Learning / AI roles",
+          "Fits your current experience level",
+          "Matches your remote work preference",
+          "Recently posted"
+        ]
+      }
+    ]
+  }
+}

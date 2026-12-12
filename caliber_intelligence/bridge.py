@@ -5,14 +5,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from recommendation_engine.api.schemas import RecommendRequest, UserProfile
+from recommendation_engine.api.schemas import UserProfile
 from recommendation_engine.profile.profile_builder import ResumeProfileBuilder
-from recommendation_engine.ranking.ranker import RecommendationEngine
 from recommendation_engine.taxonomy.utils import map_roles_to_families
 
 
 profile_builder = ResumeProfileBuilder()
-engine = RecommendationEngine()
 
 
 def read_payload() -> dict[str, Any]:
@@ -48,19 +46,9 @@ def analyze_resume(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def recommend(payload: dict[str, Any]) -> dict[str, Any]:
-    request = RecommendRequest.model_validate(payload)
-    response = engine.recommend(
-        request.user_profile,
-        request.jobs,
-        top_k=request.top_k,
-    )
-    return response.model_dump(mode="json")
-
-
 def main() -> None:
     if len(sys.argv) < 2:
-        raise SystemExit("Usage: python bridge.py <analyze_resume|recommend>")
+        raise SystemExit("Usage: python bridge.py <analyze_resume>")
 
     action = sys.argv[1]
 
@@ -69,10 +57,6 @@ def main() -> None:
 
         if action == "analyze_resume":
             write_json(analyze_resume(payload))
-            return
-
-        if action == "recommend":
-            write_json(recommend(payload))
             return
 
         write_json({"error": "Unsupported action", "kind": "validation"})

@@ -95,7 +95,18 @@ function runSidecarBinary(binaryPath, payload, timeoutMs) {
         console.error(
           `Sidecar failed (${binaryPath}, exit ${code}): ${stderr.slice(0, 4000) || 'no stderr'}`,
         );
-        return reject(new AppError('Sidecar subprocess failed', 502));
+        let kind = null;
+        try {
+          kind = JSON.parse(stdout.trim())?.kind || null;
+        } catch {
+          kind = null;
+        }
+        return reject(
+          new AppError(
+            kind === 'validation' ? 'Invalid request' : 'Sidecar subprocess failed',
+            kind === 'validation' ? 400 : 502,
+          ),
+        );
       }
       try {
         resolvePromise(JSON.parse(stdout.trim()));
@@ -139,15 +150,21 @@ class SidecarExecutor {
     }
   }
 
-  // Returns a recommend response, or null to use the Python bridge.
+  // Recommendation engine (Rust sidecar required; the Python engine was
+  // retired after golden parity. Build with: cargo build --release).
   async recommend(payload) {
-    if (process.env.CALIBER_ENGINE === 'python') return null;
-    try {
-      return await runPreferred('caliber-engine', payload, INTELLIGENCE_TIMEOUT_MS);
-    } catch (error) {
-      console.error('Rust engine failed, falling back to Python:', error.message);
-      return null;
+    const result = await runPreferred(
+      'caliber-engine',
+      payload,
+      INTELLIGENCE_TIMEOUT_MS,
+    );
+    if (!result || !Array.isArray(result.recommendations)) {
+      throw new AppError(
+        'Recommendation engine unavailable. Build the Rust sidecars first: cargo build --release (see README).',
+        502,
+      );
     }
+    return result;
   }
 
   // Returns parsed resume text output, or null for the Python path.

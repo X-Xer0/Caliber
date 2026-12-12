@@ -1,4 +1,5 @@
 import pythonExecutor from './pythonExecutor.js';
+import sidecarExecutor from './sidecarExecutor.js';
 
 class IntelligenceService {
   async analyzeResume({ userId = 'local', filePath }) {
@@ -9,11 +10,15 @@ class IntelligenceService {
   }
 
   async recommend({ userProfile, jobs, topK = 20 }) {
-    return pythonExecutor.runIntelligence('recommend', {
+    const payload = {
       user_profile: userProfile,
       jobs,
       top_k: topK,
-    });
+      // Frozen clock for the Rust engine; the Python bridge ignores it.
+      now: new Date().toISOString(),
+    };
+
+    return sidecarExecutor.recommend(payload);
   }
 }
 
