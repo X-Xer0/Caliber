@@ -1,6 +1,5 @@
 import Job from '../models/jobs.js';
 import AppError from '../utils/appError.js';
-import jobNormalizationService from './jobNormalizationService.js';
 import sidecarExecutor from './sidecarExecutor.js';
 
 const SOURCE_VALUES = new Set([
@@ -65,20 +64,17 @@ class JobService {
 
     if (!jobs || jobs.length === 0) return results;
 
-    // Rust normalization sidecar when built (CALIBER_NORMALIZE=js forces
-    // the JS implementation); sidecarExecutor falls back internally.
-    const rustMapped = await sidecarExecutor.normalizeJobs(
+    // Normalization lives in the Rust sidecar (required; see README
+    // build steps). sidecarExecutor throws a clear error when missing.
+    const mappedJobs = await sidecarExecutor.normalizeJobs(
       jobs,
       source,
       new Date().toISOString(),
     );
 
     const bulkOps = [];
-    for (const [index, jobData] of jobs.entries()) {
+    for (const mapped of mappedJobs) {
       try {
-        const mapped = rustMapped
-          ? rustMapped[index]
-          : this.mapJobData(jobData, source);
         bulkOps.push({
           updateOne: {
             filter: { jobId: mapped.jobId, source: mapped.source },
@@ -113,14 +109,6 @@ class JobService {
     }
 
     return results;
-  }
-
-  /**
-   * Maps Python snake_case keys to MongoDB camelCase keys.
-   * Matches your Python dict exactly.
-   */
-  mapJobData(jobData, source) {
-    return jobNormalizationService.normalizeScrapedJob(jobData, source);
   }
 
   /**

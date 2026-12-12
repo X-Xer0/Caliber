@@ -9,7 +9,6 @@ import {
   requireKeyword,
   stringQuery,
 } from '../src/utils/validation.js';
-import jobNormalizationService from '../src/services/jobNormalizationService.js';
 import profileService from '../src/services/profileService.js';
 
 describe('parseDaysOld (DELETE /api/jobs/old gate)', () => {
@@ -94,35 +93,8 @@ describe('isSafeJobUrl', () => {
   });
 });
 
-describe('parseSalary (Indian formats)', () => {
-  it('reads Indian-grouped absolute amounts', () => {
-    assert.deepEqual(
-      jobNormalizationService.parseSalary('₹6,00,000 - ₹10,00,000'),
-      { salaryMin: 600000, salaryMax: 1000000 },
-    );
-  });
-
-  it('reads LPA ranges in lakhs', () => {
-    assert.deepEqual(jobNormalizationService.parseSalary('₹12-18 LPA'), {
-      salaryMin: 1200000,
-      salaryMax: 1800000,
-    });
-  });
-
-  it('scales k suffixes', () => {
-    assert.deepEqual(jobNormalizationService.parseSalary('$120k'), {
-      salaryMin: 120000,
-      salaryMax: 120000,
-    });
-  });
-
-  it('returns nulls for undisclosed salary', () => {
-    assert.deepEqual(jobNormalizationService.parseSalary('Not Disclosed'), {
-      salaryMin: null,
-      salaryMax: null,
-    });
-  });
-});
+// Salary parsing pins moved to the Rust caliber-normalize goldens
+// (crates/caliber-normalize/tests/golden.rs) with the JS retirement.
 
 describe('sanitizePreferenceInput (enum gate)', () => {
   it('accepts valid enums', () => {
@@ -159,21 +131,5 @@ describe('sanitizePreferenceInput (enum gate)', () => {
   });
 });
 
-describe('normalizeScrapedJob salary and URL', () => {
-  it('keeps the salary string and drops unsafe URLs', () => {
-    const job = jobNormalizationService.normalizeScrapedJob(
-      {
-        job_title: 'Frontend Engineer',
-        company_name: 'Example',
-        job_location: 'Pune, India',
-        salary: '₹12-18 LPA',
-        job_link: 'javascript:alert(1)',
-        description: 'Build React apps',
-      },
-      'linkedin',
-    );
-    assert.equal(job.salary, '₹12-18 LPA');
-    assert.equal(job.salaryMin, 1200000);
-    assert.equal(job.jobUrl, '');
-  });
-});
+// Full normalizeScrapedJob pins (salary string kept, unsafe URL dropped,
+// Indian-format parsing) live in the Rust normalization goldens.

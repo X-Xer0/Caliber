@@ -5,7 +5,7 @@ import LocalProfile, {
 } from '../models/localProfile.js';
 import AppError from '../utils/appError.js';
 import intelligenceService from './intelligenceService.js';
-import jobNormalizationService from './jobNormalizationService.js';
+import jobNormalizationService from './taxonomyFamilies.js';
 
 const interactionFieldMap = {
   viewed: 'activity.viewedJobIds',
@@ -378,13 +378,11 @@ class ProfileService {
       return [];
     }
 
-    const recommendationJobs = jobs.map(job =>
-      jobNormalizationService.toRecommendationJob(job),
-    );
-
+    // The Rust engine accepts camelCase Mongo documents directly and
+    // converts them to the snake_case wire shape internally.
     const response = await intelligenceService.recommend({
       userProfile: profile,
-      jobs: recommendationJobs,
+      jobs,
       topK: limit,
     });
 

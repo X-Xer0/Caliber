@@ -42,7 +42,16 @@ fn main() {
     };
     let mut jobs = Vec::new();
     for value in &job_values {
-        match caliber_engine::parse_job(value) {
+        // Accept camelCase Mongo documents directly (converted through
+        // the normalize crate) alongside the snake_case wire shape.
+        let converted;
+        let candidate = if value.get("job_id").is_none() && value.get("_id").is_some() {
+            converted = caliber_normalize::to_recommendation_job(value);
+            &converted
+        } else {
+            value
+        };
+        match caliber_engine::parse_job(candidate) {
             Ok(job) => jobs.push(job),
             Err(error) => validation(error),
         }

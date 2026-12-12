@@ -7,12 +7,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from recommendation_engine.api.schemas import UserProfile
-from recommendation_engine.profile.profile_builder import ResumeProfileBuilder
-from recommendation_engine.taxonomy.utils import map_roles_to_families
+from recommendation_engine.profile.extractor import ResumeTextExtractor
 
 
-profile_builder = ResumeProfileBuilder()
+extractor = ResumeTextExtractor()
 
 
 def _resolve_resume_sidecar() -> Path | None:
@@ -75,32 +73,15 @@ def analyze_resume(payload: dict[str, Any]) -> dict[str, Any]:
     file_path = payload["file_path"]
     user_id = payload["user_id"]
 
-    # Text logic lives in the Rust caliber-resume sidecar when built;
-    # CALIBER_RESUME_ENGINE=python forces the in-process Python pipeline.
-    if os.environ.get("CALIBER_RESUME_ENGINE") != "python":
-        text = profile_builder.extractor.extract(file_path)
-        rust_result = _analyze_with_rust_sidecar(text, user_id)
-        if rust_result is not None:
-            return rust_result
-        sys.stderr.write("resume sidecar unavailable; falling back to Python\n")
-        parsed = profile_builder.parse_text(text)
-    else:
-        parsed = profile_builder.parse_resume(file_path)
-    roles = [item.role for item in parsed.inferred_roles]
-
-    profile = UserProfile(
-        user_id=user_id,
-        preferred_roles=roles,
-        preferred_role_families=map_roles_to_families(roles),
-        skills=parsed.skills,
-        seniority=parsed.seniority,
-        resume_text=parsed.extracted_text_preview,
-    )
-
-    return {
-        "parsed_resume": parsed.model_dump(mode="json"),
-        "user_profile": profile.model_dump(mode="json"),
-    }
+    # Python's remaining job is PDF text extraction; all text logic
+    # (sections, skills, roles, seniority) lives in the Rust sidecar.
+    text = extractor.extract(file_path)
+    result = _analyze_with_rust_sidecar(text, user_id)
+    if result is None:
+        raise RuntimeError(
+            "resume sidecar unavailable; build it with: cargo build --release"
+        )
+    return result
 
 
 def main() -> None:
@@ -123,15 +104,11 @@ def main() -> None:
     except (KeyError, TypeError, ValueError) as exc:
         # Request-shape problems (missing keys, schema validation): clean
         # JSON on stdout, detail on stderr, no traceback to the caller.
-        import sys as _sys
-
-        _sys.stderr.write(f"bridge validation error: {exc!r}\n")
+        sys.stderr.write(f"bridge validation error: {exc!r}\n")
         write_json({"error": "Invalid request", "kind": "validation"})
         raise SystemExit(2) from exc
     except Exception as exc:  # noqa: BLE001 - bridge must stay JSON-only on stdout
-        import sys as _sys
-
-        _sys.stderr.write(f"bridge internal error: {exc!r}\n")
+        sys.stderr.write(f"bridge internal error: {exc!r}\n")
         write_json({"error": "Intelligence engine error", "kind": "internal"})
         raise SystemExit(2) from exc
 

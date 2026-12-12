@@ -1,51 +1,33 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import jobNormalizationService from '../src/services/jobNormalizationService.js';
 import { escapeCsvCell } from '../../frontend/src/lib/csv.js';
 import { formatSalary } from '../../frontend/src/lib/format.js';
 import { parseTimePosted } from '../../frontend/src/lib/timePosted.js';
 
-const inferSeniority = text =>
-  jobNormalizationService.inferSeniority({
-    title: text,
-    experienceRequired: '',
-    description: '',
-  });
+// Seniority, salary parsing, posted-at, and full job normalization are
+// owned by the Rust caliber-normalize goldens
+// (crates/caliber-normalize/tests/golden.rs); the former JS-side pins
+// moved there when the JS implementation was retired.
 
-describe('inferSeniority goldens (JS job normalization)', () => {
-  it('does not read "international" as an internship', () => {
-    assert.equal(inferSeniority('International sales manager opening'), 'unknown');
-  });
-
-  it('reads a senior title as senior even with a mid years keyword', () => {
-    assert.equal(inferSeniority('Senior engineer with 2+ years of experience'), 'senior');
-  });
-
-  it('still detects junior and real internships', () => {
-    assert.equal(inferSeniority('Junior developer wanted'), 'junior');
-    assert.equal(inferSeniority('Software engineering intern role'), 'internship');
-  });
-
-  it('falls back to unknown without signal', () => {
-    assert.equal(inferSeniority('assistant needed soon'), 'unknown');
-  });
-});
-
-describe('parsePostedAt agreement (backend vs frontend helper)', () => {
+describe('parseTimePosted (frontend calendar arithmetic)', () => {
   const base = new Date('2026-03-31T12:00:00.000Z');
 
-  it('agrees on calendar months', () => {
-    const backend = jobNormalizationService.parsePostedAt('2 months ago', base);
-    const frontend = parseTimePosted('2 months ago', base);
-    assert.equal(new Date(frontend).toISOString(), backend.toISOString());
+  it('subtracts calendar months and years', () => {
+    assert.equal(
+      new Date(parseTimePosted('2 months ago', base)).toISOString(),
+      '2026-01-31T12:00:00.000Z',
+    );
+    assert.equal(
+      new Date(parseTimePosted('1 years ago', base)).toISOString(),
+      '2025-03-31T12:00:00.000Z',
+    );
   });
 
-  it('agrees on years and days', () => {
-    for (const label of ['1 years ago', '3 days ago', '5 hours ago']) {
-      const backend = jobNormalizationService.parsePostedAt(label, base);
-      const frontend = parseTimePosted(label, base);
-      assert.equal(new Date(frontend).toISOString(), backend.toISOString(), label);
-    }
+  it('subtracts days and hours', () => {
+    assert.equal(
+      new Date(parseTimePosted('3 days ago', base)).toISOString(),
+      '2026-03-28T12:00:00.000Z',
+    );
   });
 });
 

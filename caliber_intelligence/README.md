@@ -3,21 +3,21 @@
 A production-oriented starter package for the **resume intelligence** and **job recommendation** layer of Caliber.
 
 ## What is included
-- PDF resume text extraction (this package; text logic moves to Rust in Phase 3)
-- Skill extraction and role inference over the shared taxonomy
-- Example taxonomy files and a sample resume
+- PDF resume text extraction with pdfplumber (this package's only job now)
+- Shared taxonomy JSON files (embedded by the Rust crates; read by Node
+  for preference family lookups)
+- A sample resume text
 
-Recommendation scoring moved to the Rust `caliber-engine` sidecar
-(`crates/caliber-engine`); candidate generation, features, and ranking
-no longer live here.
+All text logic (sections, skills, roles, seniority) lives in the Rust
+`caliber-resume` sidecar, scoring in `caliber-engine`, and job
+normalization in `caliber-normalize` (see `../crates/`).
 
 ## Integration (canonical: stdin/stdout bridge)
 Node spawns this package per request; there is no HTTP service.
-`api/schemas.py` is retained only as the wire-schema reference imported
-by the bridge. The former unauthenticated FastAPI app was retired.
 
 1. Backend receives an uploaded PDF, analyzes it transiently, and deletes it.
-2. `bridge.py analyze_resume` parses the resume and returns profile suggestions.
+2. `bridge.py analyze_resume` extracts text, delegates to the Rust
+   resume sidecar, and returns profile suggestions.
 3. The main backend stores the profile in the single local profile document.
 4. The Rust engine sidecar receives a user profile and active jobs.
 5. The engine returns ranked recommendations with reasons.
@@ -45,9 +45,9 @@ pytest -q
 ```
 
 ## Main modules
-- `profile/`: resume extraction, section parsing, skill extraction, inference
-- `taxonomy/`: shared taxonomy loaders and text matching helpers
-- `api/`: request/response schemas (wire reference for the bridge)
+- `bridge.py`: stdin/stdout entry (extraction + Rust sidecar delegation)
+- `recommendation_engine/profile/extractor.py`: pdfplumber extraction with caps
+- `recommendation_engine/taxonomy/*.json`: shared taxonomy data files
 
 ## Important notes
 - This is a strong v1 architecture, not the final state.

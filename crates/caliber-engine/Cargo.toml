@@ -9,6 +9,7 @@ name = "caliber-engine"
 path = "src/main.rs"
 
 [dependencies]
+caliber-normalize = { path = "../caliber-normalize" }
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true

@@ -134,20 +134,21 @@ async function runPreferred(name, payload, timeoutMs) {
 }
 
 class SidecarExecutor {
-  // Returns normalized camelCase jobs, or null to use the JS fallback.
+  // Normalization (Rust sidecar required; the JS implementation was
+  // retired after golden parity. Build: cargo build --release).
   async normalizeJobs(jobs, source, nowIso) {
-    if (process.env.CALIBER_NORMALIZE === 'js') return null;
-    try {
-      const result = await runPreferred(
-        'caliber-normalize',
-        { source, now: nowIso, jobs },
-        INTELLIGENCE_TIMEOUT_MS,
+    const result = await runPreferred(
+      'caliber-normalize',
+      { source, now: nowIso, jobs },
+      INTELLIGENCE_TIMEOUT_MS,
+    );
+    if (!Array.isArray(result) || result.length !== jobs.length) {
+      throw new AppError(
+        'Job normalizer unavailable. Build the Rust sidecars first: cargo build --release (see README).',
+        502,
       );
-      return Array.isArray(result) && result.length === jobs.length ? result : null;
-    } catch (error) {
-      console.error('Rust normalize failed, falling back to JS:', error.message);
-      return null;
     }
+    return result;
   }
 
   // Recommendation engine (Rust sidecar required; the Python engine was
@@ -165,21 +166,6 @@ class SidecarExecutor {
       );
     }
     return result;
-  }
-
-  // Returns parsed resume text output, or null for the Python path.
-  async analyzeResumeText(text) {
-    if (process.env.CALIBER_RESUME_ENGINE === 'python') return null;
-    try {
-      return await runPreferred(
-        'caliber-resume',
-        { text },
-        INTELLIGENCE_TIMEOUT_MS,
-      );
-    } catch (error) {
-      console.error('Rust resume failed, falling back to Python:', error.message);
-      return null;
-    }
   }
 
   // LinkedIn scrape via the Rust sidecar (linkedin.py was retired).
