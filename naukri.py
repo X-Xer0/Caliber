@@ -2,6 +2,9 @@ import json
 import sys
 import re
 import os
+import shutil
+from urllib.parse import quote, urlencode
+
 from selenium import webdriver
 from bs4 import BeautifulSoup
 
@@ -22,41 +25,48 @@ def extract_text_from_selectors(soup, selectors, default=""):
 
 
 def setup_driver():
-    """Universal setup: Detects my Linux paths, otherwise defaults to Chrome."""
+    """Launch Firefox when configured/found, otherwise Chrome.
 
-    # 1. Linux/Firefox paths
-    geckodriver_path = "/home/makima/Desktop/geckodriver-v0.36.0-linux64/geckodriver"
-    firefox_binary_path = (
-        "/home/makima/Desktop/firefox-131.0a1.en-US.linux-x86_64/firefox/firefox"
+    Paths come from the environment (FIREFOX_BIN, GECKODRIVER_PATH,
+    CHROME_BIN) or PATH lookup; no machine-specific paths are baked in.
+    """
+    firefox_binary = os.environ.get("FIREFOX_BIN") or shutil.which("firefox")
+    geckodriver_path = os.environ.get("GECKODRIVER_PATH") or shutil.which(
+        "geckodriver"
     )
 
-    if os.path.exists(geckodriver_path) and os.path.exists(firefox_binary_path):
+    if firefox_binary and geckodriver_path:
         from selenium.webdriver.firefox.service import Service
         from selenium.webdriver.firefox.options import Options
 
-        sys.stderr.write("Detected Makima's environment. Launching Firefox...\n")
+        sys.stderr.write("Launching Firefox...\n")
         firefox_options = Options()
         firefox_options.add_argument("--headless")
         firefox_options.add_argument("--disable-gpu")
         firefox_options.add_argument("--no-sandbox")
-        firefox_options.binary_location = firefox_binary_path
+        firefox_options.binary_location = firefox_binary
 
         service = Service(geckodriver_path)
-        return webdriver.Firefox(service=service, options=firefox_options)
+        driver = webdriver.Firefox(service=service, options=firefox_options)
+        driver.set_page_load_timeout(60)
+        return driver
 
-    # 2. Fallback for Windows/Other users (Chrome)
-    else:
-        from selenium.webdriver.chrome.service import Service as ChromeService
-        from selenium.webdriver.chrome.options import Options as ChromeOptions
+    from selenium.webdriver.chrome.options import Options as ChromeOptions
 
-        sys.stderr.write("Environment mismatch. Launching default Chrome...\n")
-        chrome_options = ChromeOptions()
-        chrome_options.add_argument("--headless=new")
-        chrome_options.add_argument("--disable-gpu")
-        chrome_options.add_argument("--no-sandbox")
-        chrome_options.add_argument("--disable-dev-shm-usage")
+    sys.stderr.write("Launching default Chrome...\n")
+    chrome_options = ChromeOptions()
+    chrome_options.add_argument("--headless=new")
+    chrome_options.add_argument("--disable-gpu")
+    chrome_options.add_argument("--no-sandbox")
+    chrome_options.add_argument("--disable-dev-shm-usage")
 
-        return webdriver.Chrome(options=chrome_options)
+    chrome_binary = os.environ.get("CHROME_BIN") or shutil.which("google-chrome")
+    if chrome_binary:
+        chrome_options.binary_location = chrome_binary
+
+    driver = webdriver.Chrome(options=chrome_options)
+    driver.set_page_load_timeout(60)
+    return driver
 
 
 def get_job_links(driver, url):
@@ -167,8 +177,16 @@ def scrape_job_details(job_url, driver):
 
 
 def scrape_naukri_jobs(keyword, location, max_pages=1):
+    try:
+        max_pages = max(1, min(3, int(max_pages or 1)))
+    except (TypeError, ValueError):
+        max_pages = 1
+
+    keyword_slug = quote(keyword.strip().replace(" ", "-"), safe="-._~")
+    location_slug = quote(location.strip().replace(" ", "-"), safe="-._~")
+    query = urlencode({"k": keyword, "l": location})
     base_url = (
-        f"https://www.naukri.com/{keyword}-jobs-in-{location}?k={keyword}&l={location}"
+        f"https://www.naukri.com/{keyword_slug}-jobs-in-{location_slug}?{query}"
     )
     driver = setup_driver()
 
@@ -178,7 +196,11 @@ def scrape_naukri_jobs(keyword, location, max_pages=1):
             url = f"{base_url}&pno={page}" if page > 1 else base_url
             sys.stderr.write(f"Fetching job listings for page {page}...\n")
 
-            job_links = get_job_links(driver, url)
+            try:
+                job_links = get_job_links(driver, url)
+            except Exception as e:
+                sys.stderr.write(f"Failed to load listings page {page}: {e}\n")
+                continue
             for job_url in job_links:
                 try:
                     job_data = scrape_job_details(job_url, driver)
@@ -199,7 +221,11 @@ if __name__ == "__main__":
 
     keyword = sys.argv[1]
     location = sys.argv[2]
-    max_pages = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+    try:
+        max_pages = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+    except ValueError:
+        max_pages = 1
+    max_pages = max(1, min(3, max_pages))
 
     sys.stderr.write(f"Starting Naukri scrape: {keyword} in {location}\n")
     jobs = scrape_naukri_jobs(keyword, location, max_pages)

@@ -6,6 +6,7 @@ import time
 import random
 from concurrent.futures import ThreadPoolExecutor
 import re
+from urllib.parse import quote, urlencode
 
 
 def scrape_linkedin_jobs(keyword: str, location: str, max_pages: int = 1):
@@ -13,18 +14,24 @@ def scrape_linkedin_jobs(keyword: str, location: str, max_pages: int = 1):
     Scrapes job postings from LinkedIn based on keyword and location.
     Returns JSON string for Node.js consumption.
     """
+    try:
+        max_pages = max(1, min(3, int(max_pages or 1)))
+    except (TypeError, ValueError):
+        max_pages = 1
 
     all_job_ids = []
 
     for page_num in range(max_pages):
         start_param = page_num * 25
 
-        linkedin_job_url = f"https://www.linkedin.com/jobs/search?keywords={keyword}&location={location}&start={start_param}"
+        linkedin_job_url = "https://www.linkedin.com/jobs/search?" + urlencode(
+            {"keywords": keyword, "location": location, "start": start_param}
+        )
 
         sys.stderr.write(f"Fetching job listings for page {page_num + 1}...\n")
 
         try:
-            response = requests.get(linkedin_job_url)
+            response = requests.get(linkedin_job_url, timeout=15)
             response.raise_for_status()
             job_data = response.text
             soup = BeautifulSoup(job_data, "lxml")
@@ -57,7 +64,7 @@ def scrape_linkedin_jobs(keyword: str, location: str, max_pages: int = 1):
     job_list = []
 
     def scrape_job(job_id):
-        job_url = f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job_id}"
+        job_url = f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{quote(str(job_id), safe='')}"
 
         try:
             headers = {
@@ -68,7 +75,7 @@ def scrape_linkedin_jobs(keyword: str, location: str, max_pages: int = 1):
                 "Connection": "keep-alive",
                 "Upgrade-Insecure-Requests": "1",
             }
-            job_response = requests.get(job_url, headers=headers)
+            job_response = requests.get(job_url, headers=headers, timeout=15)
             job_response.raise_for_status()
             job_soup = BeautifulSoup(job_response.text, "lxml")
 
@@ -157,7 +164,11 @@ if __name__ == "__main__":
 
     keyword = sys.argv[1]
     location = sys.argv[2]
-    max_pages = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+    try:
+        max_pages = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+    except ValueError:
+        max_pages = 1
+    max_pages = max(1, min(3, max_pages))
 
     sys.stderr.write(f"Starting LinkedIn scrape: {keyword} in {location}\n")
 

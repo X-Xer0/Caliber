@@ -63,17 +63,36 @@ def main() -> None:
         raise SystemExit("Usage: python bridge.py <analyze_resume|recommend>")
 
     action = sys.argv[1]
-    payload = read_payload()
 
-    if action == "analyze_resume":
-        write_json(analyze_resume(payload))
-        return
+    try:
+        payload = read_payload()
 
-    if action == "recommend":
-        write_json(recommend(payload))
-        return
+        if action == "analyze_resume":
+            write_json(analyze_resume(payload))
+            return
 
-    raise SystemExit(f"Unsupported action: {action}")
+        if action == "recommend":
+            write_json(recommend(payload))
+            return
+
+        write_json({"error": "Unsupported action", "kind": "validation"})
+        raise SystemExit(2)
+    except SystemExit:
+        raise
+    except (KeyError, TypeError, ValueError) as exc:
+        # Request-shape problems (missing keys, schema validation): clean
+        # JSON on stdout, detail on stderr, no traceback to the caller.
+        import sys as _sys
+
+        _sys.stderr.write(f"bridge validation error: {exc!r}\n")
+        write_json({"error": "Invalid request", "kind": "validation"})
+        raise SystemExit(2) from exc
+    except Exception as exc:  # noqa: BLE001 - bridge must stay JSON-only on stdout
+        import sys as _sys
+
+        _sys.stderr.write(f"bridge internal error: {exc!r}\n")
+        write_json({"error": "Intelligence engine error", "kind": "internal"})
+        raise SystemExit(2) from exc
 
 
 if __name__ == "__main__":

@@ -62,7 +62,7 @@ function parseBridgeError(stdout) {
   try {
     const parsed = JSON.parse(String(stdout || '').trim());
     if (parsed && typeof parsed.error === 'string') {
-      return parsed.error;
+      return parsed;
     }
   } catch {
     // Not a bridge error payload.
@@ -124,9 +124,17 @@ function runPython(
       if (code !== 0) {
         const bridgeError = parseBridgeError(stdout);
         if (bridgeError) {
-          console.error(`Python bridge error (${scriptPath}): ${bridgeError}`);
+          console.error(
+            `Python bridge error (${scriptPath}): ${bridgeError.error}`,
+          );
           if (stderr.trim()) console.error(`Python stderr: ${stderr.slice(0, 4000)}`);
-          return reject(new AppError('Invalid intelligence request', 400));
+          const isValidation = bridgeError.kind === 'validation';
+          return reject(
+            new AppError(
+              isValidation ? 'Invalid intelligence request' : 'Intelligence engine failed',
+              isValidation ? 400 : 502,
+            ),
+          );
         }
         console.error(
           `Python script failed (${scriptPath}, exit ${code}): ${stderr.slice(0, 4000) || 'no stderr'}`,
