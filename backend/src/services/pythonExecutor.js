@@ -3,6 +3,7 @@ import fs from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import AppError from '../utils/appError.js';
+import sidecarExecutor from './sidecarExecutor.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -175,12 +176,18 @@ class PythonExecutor {
    * Run LinkedIn scraper
    */
   async scrapeLinkedIn(keyword, location, maxPages = 1) {
-    const scriptPath = join(this.scriptsDir, 'linkedin.py');
-    return runPython(scriptPath, {
-      args: [keyword, location, String(Math.trunc(maxPages) || 1)],
-      cwd: this.scriptsDir,
-      timeoutMs: SCRAPE_TIMEOUT_MS,
-    });
+    const jobs = await sidecarExecutor.scrapeLinkedIn(
+      keyword,
+      location,
+      Math.trunc(maxPages) || 1,
+    );
+    if (!jobs) {
+      throw new AppError(
+        'LinkedIn scraper unavailable. Build the Rust sidecars first: cargo build --release (see README).',
+        502,
+      );
+    }
+    return jobs;
   }
 
   /**

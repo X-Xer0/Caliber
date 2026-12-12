@@ -182,9 +182,9 @@ class SidecarExecutor {
     }
   }
 
-  // LinkedIn scrape via Rust when built; null means use linkedin.py.
+  // LinkedIn scrape via the Rust sidecar (linkedin.py was retired).
+  // Returns null only when the binary has not been built yet.
   async scrapeLinkedIn(keyword, location, maxPages) {
-    if (process.env.CALIBER_SCRAPE_LINKEDIN === 'python') return null;
     const binaryPath = resolveSidecar('caliber-scrape-linkedin');
     if (!binaryPath) return null;
     return runSidecarBinary(

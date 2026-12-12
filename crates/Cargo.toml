@@ -5,6 +5,7 @@ members = [
   "caliber-normalize",
   "caliber-engine",
   "caliber-resume",
+  "caliber-scrape-linkedin",
 ]
 
 [workspace.package]
