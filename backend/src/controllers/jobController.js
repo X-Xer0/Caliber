@@ -10,6 +10,11 @@ class JobController {
       const filters = {
         source: req.query.source,
         company: req.query.company,
+        location: req.query.location,
+        roleFamily: req.query.roleFamily,
+        remoteType: req.query.remoteType,
+        employmentType: req.query.employmentType,
+        seniority: req.query.seniority,
         search: req.query.search,
       };
 

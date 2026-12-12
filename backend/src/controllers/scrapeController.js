@@ -6,11 +6,13 @@ class ScrapeController {
    * Helper to handle the common save logic
    */
   async _handleScrapeAndSave(source, keyword, location, maxPages = 1) {
+    const resolvedLocation = location || 'India';
+
     // 1. Execute the specific python script
     const jobs =
       source === 'linkedin'
-        ? await pythonExecutor.scrapeLinkedIn(keyword, location, maxPages)
-        : await pythonExecutor.scrapeNaukri(keyword, location);
+        ? await pythonExecutor.scrapeLinkedIn(keyword, resolvedLocation, maxPages)
+        : await pythonExecutor.scrapeNaukri(keyword, resolvedLocation);
 
     // 2. Save and return results
     return await jobService.saveJobs(jobs, source);
@@ -19,10 +21,9 @@ class ScrapeController {
   async scrapeLinkedIn(req, res, next) {
     try {
       const { keyword, location, maxPages = 1 } = req.body;
-      if (!keyword || !location)
-        throw new Error('Keyword and location are required');
+      if (!keyword) throw new Error('Keyword is required');
 
-      console.log(`🔍 Starting LinkedIn scrape: ${keyword} in ${location}`);
+      console.log(`🔍 Starting LinkedIn scrape: ${keyword} in ${location || 'India'}`);
       const saveResults = await this._handleScrapeAndSave(
         'linkedin',
         keyword,
@@ -35,6 +36,7 @@ class ScrapeController {
         .json({
           success: true,
           message: 'LinkedIn sync complete',
+          count: saveResults.saved,
           data: saveResults,
         });
     } catch (error) {
@@ -45,10 +47,9 @@ class ScrapeController {
   async scrapeNaukri(req, res, next) {
     try {
       const { keyword, location } = req.body;
-      if (!keyword || !location)
-        throw new Error('Keyword and location are required');
+      if (!keyword) throw new Error('Keyword is required');
 
-      console.log(`🔍 Starting Naukri scrape: ${keyword} in ${location}`);
+      console.log(`🔍 Starting Naukri scrape: ${keyword} in ${location || 'India'}`);
       const saveResults = await this._handleScrapeAndSave(
         'naukri',
         keyword,
@@ -60,6 +61,7 @@ class ScrapeController {
         .json({
           success: true,
           message: 'Naukri sync complete',
+          count: saveResults.saved,
           data: saveResults,
         });
     } catch (error) {
@@ -73,13 +75,15 @@ class ScrapeController {
   async scrapeAll(req, res, next) {
     try {
       const { keyword, location, maxPages = 1 } = req.body;
-      if (!keyword || !location) {
+      if (!keyword) {
         return res
           .status(400)
-          .json({ success: false, error: 'Missing parameters' });
+          .json({ success: false, error: 'Keyword is required' });
       }
 
-      console.log(`🚀 Multi-source scrape started: ${keyword} @ ${location}`);
+      console.log(
+        `🚀 Multi-source scrape started: ${keyword} @ ${location || 'India'}`,
+      );
 
       // Promise.allSettled runs them at the same time and doesn't crash if one fails
       const results = await Promise.allSettled([
@@ -91,11 +95,11 @@ class ScrapeController {
         linkedin:
           results[0].status === 'fulfilled'
             ? results[0].value
-            : { error: results[0].reason },
+            : { error: results[0].reason?.message || 'LinkedIn scrape failed' },
         naukri:
           results[1].status === 'fulfilled'
             ? results[1].value
-            : { error: results[1].reason },
+            : { error: results[1].reason?.message || 'Naukri scrape failed' },
       };
 
       res.status(200).json({

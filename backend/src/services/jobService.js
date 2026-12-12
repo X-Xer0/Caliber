@@ -1,4 +1,18 @@
 import Job from '../models/jobs.js';
+import jobNormalizationService from './jobNormalizationService.js';
+
+const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const buildRegex = value => new RegExp(escapeRegExp(value), 'i');
+const allowedSortFields = new Set([
+  'scrapedAt',
+  'postedAt',
+  'createdAt',
+  'updatedAt',
+  'title',
+  'company',
+  'location',
+  'salaryMin',
+]);
 
 class JobService {
   /**
@@ -7,39 +21,50 @@ class JobService {
    */
   async saveJobs(jobs, source) {
     const results = {
-      total: jobs.length,
+      total: jobs?.length || 0,
       inserted: 0,
       updated: 0,
+      saved: 0,
       failed: 0,
     };
 
     if (!jobs || jobs.length === 0) return results;
 
-    const bulkOps = jobs.map(jobData => {
-      const mapped = this.mapJobData(jobData, source);
-      return {
-        updateOne: {
-          // Unique identifier: Combination of ID and Source
-          filter: { jobId: mapped.jobId, source: mapped.source },
-          update: {
-            $set: {
-              ...mapped,
-              isActive: true,
-              scrapedAt: new Date(),
+    const bulkOps = [];
+    for (const jobData of jobs) {
+      try {
+        const mapped = this.mapJobData(jobData, source);
+        bulkOps.push({
+          updateOne: {
+            filter: { jobId: mapped.jobId, source: mapped.source },
+            update: {
+              $set: {
+                ...mapped,
+                isActive: true,
+                scrapedAt: new Date(),
+              },
             },
+            upsert: true,
           },
-          upsert: true,
-        },
-      };
-    });
+        });
+      } catch (error) {
+        console.error(`❌ Failed to normalize ${source} job:`, error.message);
+        results.failed += 1;
+      }
+    }
+
+    if (!bulkOps.length) {
+      return results;
+    }
 
     try {
-      const outcome = await Job.bulkWrite(bulkOps);
-      results.inserted = outcome.upsertedCount;
-      results.updated = outcome.modifiedCount;
+      const outcome = await Job.bulkWrite(bulkOps, { ordered: false });
+      results.inserted = outcome.upsertedCount || 0;
+      results.updated = outcome.modifiedCount || 0;
+      results.saved = results.inserted + results.updated;
     } catch (error) {
       console.error(`❌ BulkWrite Error for ${source}:`, error.message);
-      results.failed = jobs.length;
+      results.failed += bulkOps.length;
     }
 
     return results;
@@ -50,17 +75,7 @@ class JobService {
    * Matches your Python dict exactly.
    */
   mapJobData(jobData, source) {
-    return {
-      jobId: String(jobData.job_id),
-      title: jobData.job_title || 'No Title',
-      company: jobData.company_name || 'No Company',
-      timePosted: jobData.time_posted || 'Recently',
-      numApplicants: parseInt(jobData.num_applicants) || 0,
-      jobUrl: jobData.job_link,
-      location: jobData.job_location || 'Remote/Not Specified',
-      salary: jobData.salary || 'Not Disclosed',
-      source: source,
-    };
+    return jobNormalizationService.normalizeScrapedJob(jobData, source);
   }
 
   /**
@@ -76,24 +91,33 @@ class JobService {
     const query = { isActive: true };
 
     if (filters.source) query.source = filters.source;
+    if (filters.company) query.company = buildRegex(filters.company);
+    if (filters.location) query.location = buildRegex(filters.location);
+    if (filters.roleFamily) query.roleFamily = filters.roleFamily;
+    if (filters.remoteType) query.remoteType = filters.remoteType;
+    if (filters.employmentType) query.employmentType = filters.employmentType;
+    if (filters.seniority) query.seniority = filters.seniority;
 
     // Smart search across Title, Company, and Location
     if (filters.search) {
-      const searchRegex = new RegExp(filters.search, 'i');
+      const searchRegex = buildRegex(filters.search);
       query.$or = [
         { title: searchRegex },
         { company: searchRegex },
         { location: searchRegex },
+        { description: searchRegex },
       ];
     }
 
-    const skip = (page - 1) * limit;
+    const safeLimit = Math.max(1, Math.min(limit, 200));
+    const safeSortBy = allowedSortFields.has(sortBy) ? sortBy : 'scrapedAt';
+    const skip = (page - 1) * safeLimit;
 
     const [jobs, total] = await Promise.all([
       Job.find(query)
-        .sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1 })
+        .sort({ [safeSortBy]: sortOrder === 'desc' ? -1 : 1 })
         .skip(skip)
-        .limit(limit)
+        .limit(safeLimit)
         .lean(),
       Job.countDocuments(query),
     ]);
@@ -103,9 +127,14 @@ class JobService {
       pagination: {
         total,
         page,
-        pages: Math.ceil(total / limit),
+        limit: safeLimit,
+        pages: Math.ceil(total / safeLimit),
       },
     };
+  }
+
+  async getJobById(jobId) {
+    return Job.findById(jobId).lean();
   }
 
   async getStats() {
@@ -127,6 +156,7 @@ class JobService {
     ]);
 
     return {
+      totalActive: stats[0].counts.reduce((sum, item) => sum + item.count, 0),
       bySource: stats[0].counts.reduce(
         (acc, c) => ({ ...acc, [c._id]: c.count }),
         {},

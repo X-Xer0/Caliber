@@ -3,22 +3,20 @@ import cors from 'cors';
 import pkg from 'body-parser';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import fs from 'fs';
 import jobRoutes from './routes/jobRoutes.js';
 import scrapeRoutes from './routes/scrapeRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import securityRoutes from './routes/securityRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
 import uploadRoutes from './routes/uploadRoutes.js';
+import profileRoutes from './routes/profileRoutes.js';
+import { ensureUploadsDir } from './config/paths.js';
 
 const { json, urlencoded } = pkg;
 const app = express();
 app.set('trust proxy', 1);
 
-const uploadDir = 'uploads/';
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir);
-}
+ensureUploadsDir();
 
 // Middleware
 const corsOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
@@ -60,6 +58,7 @@ app.use('/api/scrape', scrapeRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/security', securityRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/profile', profileRoutes);
 
 // 404 handler
 app.use((req, res) => {

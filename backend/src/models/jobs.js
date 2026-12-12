@@ -1,12 +1,37 @@
 import { Schema, model } from 'mongoose';
 
+const sourceValues = [
+  'linkedin',
+  'naukri',
+  'indeed',
+  'internshala',
+  'company_portal',
+  'unknown',
+];
+
+const remoteTypes = ['remote', 'hybrid', 'onsite', 'unknown'];
+const employmentTypes = [
+  'internship',
+  'full_time',
+  'part_time',
+  'contract',
+  'unknown',
+];
+const seniorityValues = [
+  'internship',
+  'entry',
+  'junior',
+  'mid',
+  'senior',
+  'unknown',
+];
+
 const jobSchema = new Schema(
   {
     // Common fields
     jobId: {
       type: String,
       required: true,
-      unique: true,
       index: true,
     },
     title: {
@@ -22,9 +47,24 @@ const jobSchema = new Schema(
     source: {
       type: String,
       required: true,
-      enum: ['linkedin', 'naukri'],
+      enum: sourceValues,
       index: true,
     },
+    normalizedTitle: {
+      type: String,
+      trim: true,
+    },
+    roleFamily: {
+      type: String,
+      default: 'Unknown',
+      index: true,
+    },
+    skills: [
+      {
+        type: String,
+        trim: true,
+      },
+    ],
 
     // LinkedIn specific
     timePosted: {
@@ -39,6 +79,32 @@ const jobSchema = new Schema(
       type: String,
       trim: true,
     },
+    locationCity: {
+      type: String,
+      trim: true,
+    },
+    locationCountry: {
+      type: String,
+      trim: true,
+    },
+    remoteType: {
+      type: String,
+      enum: remoteTypes,
+      default: 'unknown',
+      index: true,
+    },
+    employmentType: {
+      type: String,
+      enum: employmentTypes,
+      default: 'unknown',
+      index: true,
+    },
+    seniority: {
+      type: String,
+      enum: seniorityValues,
+      default: 'unknown',
+      index: true,
+    },
     experienceRequired: {
       type: String,
     },
@@ -47,6 +113,21 @@ const jobSchema = new Schema(
     },
     jobUrl: {
       type: String,
+      trim: true,
+    },
+    postedAt: {
+      type: Date,
+      index: true,
+    },
+    salaryMin: {
+      type: Number,
+    },
+    salaryMax: {
+      type: Number,
+    },
+    canonicalJobId: {
+      type: String,
+      index: true,
     },
 
     // Metadata
@@ -73,6 +154,7 @@ jobSchema.index({
   title: 'text',
   company: 'text',
   description: 'text',
+  location: 'text',
 });
 
 // Static method to upsert job
