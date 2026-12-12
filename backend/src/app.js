@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import mongoose from 'mongoose';
 import jobRoutes from './routes/jobRoutes.js';
 import scrapeRoutes from './routes/scrapeRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
@@ -33,10 +34,12 @@ app.use((req, res, next) => {
   next();
 });
 
-// Health check
+// Health check (reports database reachability honestly)
 app.get('/health', (req, res) => {
-  res.status(200).json({
-    status: 'OK',
+  const databaseUp = mongoose.connection.readyState === 1;
+  res.status(databaseUp ? 200 : 503).json({
+    status: databaseUp ? 'OK' : 'DEGRADED',
+    database: databaseUp ? 'up' : 'down',
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
   });

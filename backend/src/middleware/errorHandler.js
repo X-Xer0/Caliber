@@ -1,5 +1,6 @@
 /**
- * Global error handler middleware
+ * Global error handler middleware.
+ * Client-facing messages stay generic for 5xx; full detail is logged here.
  */
 const errorHandler = (err, req, res, next) => {
   console.error('Error:', err);
@@ -16,10 +17,14 @@ const errorHandler = (err, req, res, next) => {
 
   // Mongoose duplicate key error
   if (err.code === 11000) {
+    const keyValue = err.keyValue || {};
+    const message = Object.hasOwn(keyValue, 'key')
+      ? 'Local profile already exists'
+      : 'A job with this ID and source already exists';
     return res.status(400).json({
       success: false,
-      message: 'Duplicate entry',
-      details: 'This job already exists in the database',
+      message,
+      details: message,
     });
   }
 
@@ -31,19 +36,13 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
-  // CSRF token errors
-  if (err.code === 'EBADCSRFTOKEN') {
-    return res.status(403).json({
-      success: false,
-      message: 'Invalid CSRF token',
-    });
-  }
+  const statusCode = err.statusCode || 500;
+  const message =
+    statusCode < 500 ? err.message || 'Request failed' : 'Internal server error';
 
-  // Default error
-  res.status(err.statusCode || 500).json({
+  return res.status(statusCode).json({
     success: false,
-    message: err.message || 'Internal Server Error',
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+    message,
   });
 };
 

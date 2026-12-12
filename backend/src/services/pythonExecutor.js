@@ -2,27 +2,35 @@ import { spawn, spawnSync } from 'child_process';
 import fs from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import AppError from '../utils/appError.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-let hasLoggedPythonFallback = false;
+const MAX_OUTPUT_BYTES = 5 * 1024 * 1024;
 
-function resolvePythonCommand(requirementsPath) {
+function positiveInt(value, fallback) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+const SCRAPE_TIMEOUT_MS = positiveInt(process.env.SCRAPE_TIMEOUT_MS, 300000);
+const INTELLIGENCE_TIMEOUT_MS = positiveInt(
+  process.env.INTELLIGENCE_TIMEOUT_MS,
+  60000,
+);
+
+// Interpreter resolution happens once per requirements mode. The former
+// per-call `spawnSync('uv', ['--version'])` cold-start tax is gone.
+function resolvePythonCommandUncached(requirementsPath) {
   const preferredCommand = process.env.CALIBER_PYTHON_BIN;
   if (preferredCommand) {
-    return {
-      command: preferredCommand,
-      args: [],
-    };
+    return { command: preferredCommand, args: [] };
   }
 
   const localVenvPython = join(__dirname, '../../../.venv/bin/python');
   if (fs.existsSync(localVenvPython)) {
-    return {
-      command: localVenvPython,
-      args: [],
-    };
+    return { command: localVenvPython, args: [] };
   }
 
   const uvCheck = spawnSync('uv', ['--version'], { stdio: 'ignore' });
@@ -34,22 +42,37 @@ function resolvePythonCommand(requirementsPath) {
     return { command: 'uv', args };
   }
 
-  if (!hasLoggedPythonFallback) {
-    console.warn(
-      '⚠️ `uv` was not found. Falling back to `python3`; make sure Python dependencies are installed.',
-    );
-    hasLoggedPythonFallback = true;
-  }
+  console.warn(
+    '`uv` was not found. Falling back to `python3`; make sure Python dependencies are installed.',
+  );
+  return { command: 'python3', args: [] };
+}
 
-  return {
-    command: 'python3',
-    args: [],
-  };
+const runtimeCache = new Map();
+
+function resolvePythonCommand(requirementsPath) {
+  const cacheKey = requirementsPath || '';
+  if (!runtimeCache.has(cacheKey)) {
+    runtimeCache.set(cacheKey, resolvePythonCommandUncached(requirementsPath));
+  }
+  return runtimeCache.get(cacheKey);
+}
+
+function parseBridgeError(stdout) {
+  try {
+    const parsed = JSON.parse(String(stdout || '').trim());
+    if (parsed && typeof parsed.error === 'string') {
+      return parsed.error;
+    }
+  } catch {
+    // Not a bridge error payload.
+  }
+  return null;
 }
 
 function runPython(
   scriptPath,
-  { args = [], stdin = null, requirementsPath = null, cwd = undefined } = {},
+  { args = [], stdin = null, requirementsPath = null, cwd = undefined, timeoutMs } = {},
 ) {
   return new Promise((resolve, reject) => {
     const runtime = resolvePythonCommand(requirementsPath);
@@ -58,45 +81,72 @@ function runPython(
 
     let stdout = '';
     let stderr = '';
+    let stdoutBytes = 0;
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      python.kill('SIGKILL');
+      console.error(`Python subprocess timed out after ${timeoutMs}ms: ${scriptPath}`);
+      reject(new AppError('Python subprocess timed out', 504));
+    }, timeoutMs);
+
+    const fail = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(error);
+    };
 
     python.stdout.on('data', data => {
+      stdoutBytes += data.length;
+      if (stdoutBytes > MAX_OUTPUT_BYTES) {
+        python.kill('SIGKILL');
+        fail(new AppError('Python subprocess output too large', 502));
+        return;
+      }
       stdout += data.toString();
     });
 
     python.stderr.on('data', data => {
       stderr += data.toString();
-      console.error(`🐍 Python stderr: ${data}`);
+      if (stderr.length > MAX_OUTPUT_BYTES) {
+        stderr = stderr.slice(-MAX_OUTPUT_BYTES);
+      }
     });
 
     python.on('close', code => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+
       if (code !== 0) {
-        return reject(
-          new Error(
-            `Python script failed with exit code ${code}\n${
-              stderr || 'No stderr'
-            }`,
-          ),
+        const bridgeError = parseBridgeError(stdout);
+        if (bridgeError) {
+          console.error(`Python bridge error (${scriptPath}): ${bridgeError}`);
+          if (stderr.trim()) console.error(`Python stderr: ${stderr.slice(0, 4000)}`);
+          return reject(new AppError('Invalid intelligence request', 400));
+        }
+        console.error(
+          `Python script failed (${scriptPath}, exit ${code}): ${stderr.slice(0, 4000) || 'no stderr'}`,
         );
+        return reject(new AppError('Python subprocess failed', 502));
       }
 
       try {
-        const parsed = JSON.parse(stdout.trim());
-        resolve(parsed);
+        resolve(JSON.parse(stdout.trim()));
       } catch (err) {
-        reject(
-          new Error(
-            `Failed to parse Python JSON output:\n${err.message}\nOUTPUT:\n${stdout}`,
-          ),
+        console.error(
+          `Failed to parse Python JSON output (${scriptPath}): ${err.message}`,
         );
+        reject(new AppError('Python subprocess returned invalid output', 502));
       }
     });
 
     python.on('error', err => {
-      reject(
-        new Error(
-          `Failed to start Python process using ${runtime.command}: ${err.message}`,
-        ),
-      );
+      console.error(`Failed to start Python (${runtime.command}): ${err.message}`);
+      fail(new AppError('Python runtime unavailable', 502));
     });
 
     if (stdin !== null) {
@@ -118,24 +168,22 @@ class PythonExecutor {
    */
   async scrapeLinkedIn(keyword, location, maxPages = 1) {
     const scriptPath = join(this.scriptsDir, 'linkedin.py');
-    console.log(`🚀 Running LinkedIn scraper using uv…`);
-
     return runPython(scriptPath, {
-      args: [keyword, location, maxPages.toString()],
+      args: [keyword, location, String(Math.trunc(maxPages) || 1)],
       cwd: this.scriptsDir,
+      timeoutMs: SCRAPE_TIMEOUT_MS,
     });
   }
 
   /**
    * Run Naukri scraper
    */
-  async scrapeNaukri(keyword, location) {
+  async scrapeNaukri(keyword, location, maxPages = 1) {
     const scriptPath = join(this.scriptsDir, 'naukri.py');
-    console.log(`🚀 Running Naukri scraper using uv…`);
-
     return runPython(scriptPath, {
-      args: [keyword, location],
+      args: [keyword, location, String(Math.trunc(maxPages) || 1)],
       cwd: this.scriptsDir,
+      timeoutMs: SCRAPE_TIMEOUT_MS,
     });
   }
 
@@ -146,13 +194,12 @@ class PythonExecutor {
       'caliber_intelligence/requirements.txt',
     );
 
-    console.log(`🧠 Running intelligence action: ${action}`);
-
     return runPython(scriptPath, {
       args: [action],
       stdin: payload,
       requirementsPath,
       cwd: this.scriptsDir,
+      timeoutMs: INTELLIGENCE_TIMEOUT_MS,
     });
   }
 }

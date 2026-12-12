@@ -1,5 +1,39 @@
 import Job from '../models/jobs.js';
+import AppError from '../utils/appError.js';
 import jobNormalizationService from './jobNormalizationService.js';
+
+const SOURCE_VALUES = new Set([
+  'linkedin',
+  'naukri',
+  'indeed',
+  'internshala',
+  'company_portal',
+  'unknown',
+]);
+const REMOTE_VALUES = new Set(['remote', 'hybrid', 'onsite', 'unknown']);
+const EMPLOYMENT_VALUES = new Set([
+  'internship',
+  'full_time',
+  'part_time',
+  'contract',
+  'unknown',
+]);
+const SENIORITY_VALUES = new Set([
+  'internship',
+  'entry',
+  'junior',
+  'mid',
+  'senior',
+  'unknown',
+]);
+
+function enumFilter(value, allowed, name) {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !allowed.has(value)) {
+    throw new AppError(`Invalid ${name} filter`, 400);
+  }
+  return value;
+}
 
 const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const buildRegex = value => new RegExp(escapeRegExp(value), 'i');
@@ -90,16 +124,30 @@ class JobService {
     } = options;
     const query = { isActive: true };
 
-    if (filters.source) query.source = filters.source;
-    if (filters.company) query.company = buildRegex(filters.company);
-    if (filters.location) query.location = buildRegex(filters.location);
-    if (filters.roleFamily) query.roleFamily = filters.roleFamily;
-    if (filters.remoteType) query.remoteType = filters.remoteType;
-    if (filters.employmentType) query.employmentType = filters.employmentType;
-    if (filters.seniority) query.seniority = filters.seniority;
+    const source = enumFilter(filters.source, SOURCE_VALUES, 'source');
+    if (source) query.source = source;
+    if (filters.company) {
+      if (typeof filters.company !== 'string') throw new AppError('Invalid company filter', 400);
+      query.company = buildRegex(filters.company);
+    }
+    if (filters.location) {
+      if (typeof filters.location !== 'string') throw new AppError('Invalid location filter', 400);
+      query.location = buildRegex(filters.location);
+    }
+    if (filters.roleFamily) {
+      if (typeof filters.roleFamily !== 'string') throw new AppError('Invalid roleFamily filter', 400);
+      query.roleFamily = filters.roleFamily;
+    }
+    const remoteType = enumFilter(filters.remoteType, REMOTE_VALUES, 'remoteType');
+    if (remoteType) query.remoteType = remoteType;
+    const employmentType = enumFilter(filters.employmentType, EMPLOYMENT_VALUES, 'employmentType');
+    if (employmentType) query.employmentType = employmentType;
+    const seniority = enumFilter(filters.seniority, SENIORITY_VALUES, 'seniority');
+    if (seniority) query.seniority = seniority;
 
     // Smart search across Title, Company, and Location
     if (filters.search) {
+      if (typeof filters.search !== 'string') throw new AppError('Invalid search filter', 400);
       const searchRegex = buildRegex(filters.search);
       query.$or = [
         { title: searchRegex },
@@ -110,8 +158,9 @@ class JobService {
     }
 
     const safeLimit = Math.max(1, Math.min(limit, 200));
+    const safePage = Math.max(1, page);
     const safeSortBy = allowedSortFields.has(sortBy) ? sortBy : 'scrapedAt';
-    const skip = (page - 1) * safeLimit;
+    const skip = (safePage - 1) * safeLimit;
 
     const [jobs, total] = await Promise.all([
       Job.find(query)
@@ -126,7 +175,7 @@ class JobService {
       jobs,
       pagination: {
         total,
-        page,
+        page: safePage,
         limit: safeLimit,
         pages: Math.ceil(total / safeLimit),
       },

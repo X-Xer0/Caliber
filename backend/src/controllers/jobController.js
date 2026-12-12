@@ -1,4 +1,10 @@
 import jobService from '../services/jobService.js';
+import {
+  parseDaysOld,
+  parseLimit,
+  parsePage,
+  stringQuery,
+} from '../utils/validation.js';
 
 class JobController {
   /**
@@ -6,34 +12,32 @@ class JobController {
    */
   async getJobs(req, res, next) {
     try {
-      // Parsing filters and options from query parameters
+      const rawSource = stringQuery(req.query.source, 'source');
       const filters = {
-        source: req.query.source,
-        company: req.query.company,
-        location: req.query.location,
-        roleFamily: req.query.roleFamily,
-        remoteType: req.query.remoteType,
-        employmentType: req.query.employmentType,
-        seniority: req.query.seniority,
-        search: req.query.search,
+        source: rawSource && rawSource !== 'all' ? rawSource : undefined,
+        company: stringQuery(req.query.company, 'company'),
+        location: stringQuery(req.query.location, 'location'),
+        roleFamily: stringQuery(req.query.roleFamily, 'roleFamily'),
+        remoteType: stringQuery(req.query.remoteType, 'remoteType'),
+        employmentType: stringQuery(req.query.employmentType, 'employmentType'),
+        seniority: stringQuery(req.query.seniority, 'seniority'),
+        search: stringQuery(req.query.search, 'search'),
       };
 
       const options = {
-        page: parseInt(req.query.page) || 1,
-        limit: parseInt(req.query.limit) || 60,
-        sortBy: req.query.sortBy || 'scrapedAt',
-        sortOrder: req.query.sortOrder || 'desc',
+        page: parsePage(req.query.page),
+        limit: parseLimit(req.query.limit, 60),
+        sortBy: stringQuery(req.query.sortBy, 'sortBy') || 'scrapedAt',
+        sortOrder: stringQuery(req.query.sortOrder, 'sortOrder') || 'desc',
       };
 
-      // Fetch jobs with filters and pagination
       const result = await jobService.getJobs(filters, options);
 
-      // Send success response with jobs and pagination info
       res.status(200).json({
         success: true,
         data: {
-          jobs: result.jobs, // Array of jobs
-          pagination: result.pagination, // Pagination info
+          jobs: result.jobs,
+          pagination: result.pagination,
         },
       });
     } catch (error) {
@@ -51,6 +55,7 @@ class JobController {
       if (!job) {
         return res.status(404).json({
           success: false,
+          message: 'Job not found',
           error: 'Job not found',
         });
       }
@@ -85,7 +90,7 @@ class JobController {
    */
   async deleteOldJobs(req, res, next) {
     try {
-      const daysOld = parseInt(req.query.daysOld) || 30;
+      const daysOld = parseDaysOld(req.query.daysOld);
       const deletedCount = await jobService.deleteOldJobs(daysOld);
 
       res.status(200).json({

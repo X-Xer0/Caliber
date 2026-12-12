@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { isSafeJobUrl } from '../utils/validation.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -275,8 +276,10 @@ class JobNormalizationService {
       return { salaryMin: null, salaryMax: null };
     }
 
-    const rawNumbers = normalized.match(/\d+(?:\.\d+)?/g);
-    if (!rawNumbers?.length) {
+    // Strip Indian-style grouping first so "6,00,000" reads as 600000.
+    const compact = normalized.replace(/,/g, '');
+    const matches = [...compact.matchAll(/(\d+(?:\.\d+)?)\s*(k\b)?/g)];
+    if (!matches.length) {
       return { salaryMin: null, salaryMax: null };
     }
 
@@ -285,9 +288,10 @@ class JobNormalizationService {
       normalized.includes('lac') ||
       normalized.includes('lakh');
 
-    const values = rawNumbers.map(value => {
-      const parsed = Number.parseFloat(value.replace(/,/g, ''));
-      return usesLakhs ? Math.round(parsed * 100000) : Math.round(parsed);
+    const values = matches.map(match => {
+      const parsed = Number.parseFloat(match[1]);
+      if (usesLakhs) return Math.round(parsed * 100000);
+      return Math.round(match[2] ? parsed * 1000 : parsed);
     });
 
     if (values.length === 1) {
@@ -394,7 +398,10 @@ class JobNormalizationService {
       company,
       timePosted,
       numApplicants: Number.parseInt(jobData.num_applicants, 10) || 0,
-      jobUrl: String(jobData.job_link || jobData.jobUrl || '').trim(),
+      jobUrl: (() => {
+        const rawUrl = String(jobData.job_link || jobData.jobUrl || '').trim();
+        return isSafeJobUrl(rawUrl) ? rawUrl : '';
+      })(),
       location,
       locationCity,
       locationCountry,

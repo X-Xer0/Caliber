@@ -119,6 +119,10 @@ const jobSchema = new Schema(
       type: Date,
       index: true,
     },
+    salary: {
+      type: String,
+      trim: true,
+    },
     salaryMin: {
       type: Number,
     },

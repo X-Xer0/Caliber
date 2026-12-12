@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { randomUUID } from 'crypto';
 import multer from 'multer';
 import uploadController from '../controllers/uploadController.js';
 import { uploadLimiter } from '../middleware/rateLimiters.js';
@@ -9,11 +10,13 @@ ensureUploadsDir();
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadsDir),
-  filename: (req, file, cb) => cb(null, `${Date.now()}-${file.originalname}`),
+  // Server-generated names only; the client filename never reaches disk.
+  filename: (req, file, cb) => cb(null, `${randomUUID()}.pdf`),
 });
 
 const upload = multer({
   storage,
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
   fileFilter: (req, file, cb) => {
     file.mimetype === 'application/pdf'
       ? cb(null, true)

@@ -90,8 +90,34 @@ class ProfileService {
   }
 
   sanitizePreferenceInput(input = {}) {
-    const preferredRoles = uniqueStrings(input.preferredRoles);
-    const preferredRoleFamilies = uniqueStrings(input.preferredRoleFamilies);
+    const capStrings = values =>
+      uniqueStrings(values)
+        .map(value => value.slice(0, 100))
+        .slice(0, 50);
+
+    const enumValues = (values, allowed, name) => {
+      const capped = capStrings(values);
+      const invalid = capped.filter(value => !allowed.includes(value));
+      if (invalid.length) {
+        throw new AppError(`Invalid ${name} value: ${invalid[0]}`, 400);
+      }
+      return capped;
+    };
+
+    const preferredRoles = capStrings(input.preferredRoles);
+    const preferredRoleFamilies = capStrings(input.preferredRoleFamilies);
+    const seniority = input.seniority || 'unknown';
+    const SENIORITY_VALUES = [
+      'internship',
+      'entry',
+      'junior',
+      'mid',
+      'senior',
+      'unknown',
+    ];
+    if (typeof seniority !== 'string' || !SENIORITY_VALUES.includes(seniority)) {
+      throw new AppError(`Invalid seniority value: ${String(seniority)}`, 400);
+    }
 
     return {
       preferredRoles,
@@ -99,11 +125,19 @@ class ProfileService {
         preferredRoleFamilies.length > 0 || preferredRoles.length === 0
           ? preferredRoleFamilies
           : jobNormalizationService.getRoleFamiliesForRoles(preferredRoles),
-      skills: uniqueStrings(input.skills),
-      preferredLocations: uniqueStrings(input.preferredLocations),
-      remotePreferences: uniqueStrings(input.remotePreferences),
-      employmentTypes: uniqueStrings(input.employmentTypes),
-      seniority: input.seniority || 'unknown',
+      skills: capStrings(input.skills),
+      preferredLocations: capStrings(input.preferredLocations),
+      remotePreferences: enumValues(
+        input.remotePreferences,
+        ['remote', 'hybrid', 'onsite', 'unknown'],
+        'remote preference',
+      ),
+      employmentTypes: enumValues(
+        input.employmentTypes,
+        ['internship', 'full_time', 'part_time', 'contract', 'unknown'],
+        'employment type',
+      ),
+      seniority,
     };
   }
 
