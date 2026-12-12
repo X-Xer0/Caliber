@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -11,6 +13,51 @@ from recommendation_engine.taxonomy.utils import map_roles_to_families
 
 
 profile_builder = ResumeProfileBuilder()
+
+
+def _resolve_resume_sidecar() -> Path | None:
+    candidates: list[Path] = []
+    sidecar_dir = os.environ.get("CALIBER_SIDECAR_DIR")
+    if sidecar_dir:
+        candidates.append(Path(sidecar_dir) / "caliber-resume")
+    repo_root = Path(__file__).resolve().parents[1]
+    candidates.append(repo_root / "crates" / "target" / "release" / "caliber-resume")
+    candidates.append(repo_root / "crates" / "target" / "debug" / "caliber-resume")
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _analyze_with_rust_sidecar(text: str, user_id: str) -> dict[str, Any] | None:
+    binary = _resolve_resume_sidecar()
+    if binary is None:
+        return None
+    try:
+        completed = subprocess.run(
+            [str(binary)],
+            input=json.dumps({"user_id": user_id, "text": text}),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        sys.stderr.write(f"resume sidecar failed to run: {exc!r}\n")
+        return None
+    if completed.returncode != 0:
+        sys.stderr.write(
+            f"resume sidecar exit {completed.returncode}: {completed.stderr[:2000]}\n"
+        )
+        return None
+    try:
+        result = json.loads(completed.stdout)
+    except ValueError as exc:
+        sys.stderr.write(f"resume sidecar returned invalid JSON: {exc!r}\n")
+        return None
+    if not isinstance(result, dict) or "parsed_resume" not in result:
+        sys.stderr.write("resume sidecar returned unexpected payload shape\n")
+        return None
+    return result
 
 
 def read_payload() -> dict[str, Any]:
@@ -28,7 +75,17 @@ def analyze_resume(payload: dict[str, Any]) -> dict[str, Any]:
     file_path = payload["file_path"]
     user_id = payload["user_id"]
 
-    parsed = profile_builder.parse_resume(file_path)
+    # Text logic lives in the Rust caliber-resume sidecar when built;
+    # CALIBER_RESUME_ENGINE=python forces the in-process Python pipeline.
+    if os.environ.get("CALIBER_RESUME_ENGINE") != "python":
+        text = profile_builder.extractor.extract(file_path)
+        rust_result = _analyze_with_rust_sidecar(text, user_id)
+        if rust_result is not None:
+            return rust_result
+        sys.stderr.write("resume sidecar unavailable; falling back to Python\n")
+        parsed = profile_builder.parse_text(text)
+    else:
+        parsed = profile_builder.parse_resume(file_path)
     roles = [item.role for item in parsed.inferred_roles]
 
     profile = UserProfile(

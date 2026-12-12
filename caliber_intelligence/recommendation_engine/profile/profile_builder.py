@@ -21,6 +21,9 @@ class ResumeProfileBuilder:
 
     def parse_resume(self, file_path: str | Path) -> ResumeParseResponse:
         raw_text = self.extractor.extract(file_path)
+        return self.parse_text(raw_text)
+
+    def parse_text(self, raw_text: str) -> ResumeParseResponse:
         sections = self.section_parser.parse(raw_text)
         skills = self.skill_extractor.extract(sections)
         inferred_roles = self.role_inference.infer(sections, skills)

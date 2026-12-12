@@ -11,11 +11,7 @@ use sha1::{Digest, Sha1};
 use std::collections::{HashMap, HashSet};
 
 pub fn normalize_text(value: &str) -> String {
-    value
-        .to_lowercase()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    caliber_taxonomy::normalize_text(value)
 }
 
 fn is_word_char(ch: char) -> bool {
@@ -24,39 +20,11 @@ fn is_word_char(ch: char) -> bool {
 
 /// `(?<!\w)needle(?!\w)` containment on already-normalized text.
 pub fn contains_bounded(haystack: &str, needle: &str) -> bool {
-    if needle.is_empty() || needle.len() > haystack.len() {
-        return false;
-    }
-    let hay: Vec<char> = haystack.chars().collect();
-    let nee: Vec<char> = needle.chars().collect();
-    if nee.is_empty() || nee.len() > hay.len() {
-        return false;
-    }
-    for start in 0..=hay.len() - nee.len() {
-        if hay[start..start + nee.len()] != nee[..] {
-            continue;
-        }
-        let before_ok = start == 0 || !is_word_char(hay[start - 1]);
-        let after_index = start + nee.len();
-        let after_ok = after_index >= hay.len() || !is_word_char(hay[after_index]);
-        if before_ok && after_ok {
-            return true;
-        }
-    }
-    false
+    caliber_taxonomy::contains_bounded(haystack, needle)
 }
 
 pub fn extract_skills(text: &str) -> Vec<String> {
-    let normalized = normalize_text(text);
-    let mut found: HashSet<String> = HashSet::new();
-    for (alias, canonical) in caliber_taxonomy::skill_aliases() {
-        if contains_bounded(&normalized, &alias) {
-            found.insert(canonical);
-        }
-    }
-    let mut result: Vec<String> = found.into_iter().collect();
-    result.sort();
-    result
+    caliber_taxonomy::extract_skills(text)
 }
 
 fn bump(scores: &mut Vec<(String, i64)>, role: &str, amount: i64) {

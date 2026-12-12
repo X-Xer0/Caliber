@@ -1,0 +1,297 @@
+{
+  "cases": [
+    {
+      "name": "sample_resume",
+      "text": "JOHN DOE\n\nSUMMARY\nComputer Science undergraduate focused on machine learning and NLP.\n\nTECHNICAL SKILLS\nPython, PyTorch, TensorFlow, SQL, Git, Docker\n\nPROJECTS\nBuilt an NLP-based resume parser using Python and transformers.\nCreated an image classification model using PyTorch and OpenCV.\n\nEDUCATION\nB.Tech in Computer Science and Engineering, 2027\n",
+      "expected": {
+        "skills": [
+          "Computer Vision",
+          "Docker",
+          "Git",
+          "NLP",
+          "PyTorch",
+          "Python",
+          "SQL",
+          "TensorFlow"
+        ],
+        "inferred_roles": [
+          {
+            "role": "Machine Learning Engineer",
+            "confidence": 0.333
+          },
+          {
+            "role": "Backend Developer",
+            "confidence": 0.222
+          },
+          {
+            "role": "DevOps Engineer",
+            "confidence": 0.222
+          },
+          {
+            "role": "Data Analyst",
+            "confidence": 0.111
+          }
+        ],
+        "seniority": "unknown",
+        "sections": {
+          "summary": "JOHN DOE\nComputer Science undergraduate focused on machine learning and NLP.",
+          "skills": "Python, PyTorch, TensorFlow, SQL, Git, Docker",
+          "projects": "Built an NLP-based resume parser using Python and transformers.\nCreated an image classification model using PyTorch and OpenCV.",
+          "education": "B.Tech in Computer Science and Engineering, 2027"
+        },
+        "extracted_text_preview": "JOHN DOE\n\nSUMMARY\nComputer Science undergraduate focused on machine learning and NLP.\n\nTECHNICAL SKILLS\nPython, PyTorch, TensorFlow, SQL, Git, Docker\n\nPROJECTS\nBuilt an NLP-based resume parser using Python and transformers.\nCreated an image classification model using PyTorch and OpenCV.\n\nEDUCATION\nB.Tech in Computer Science and Engineering, 2027\n",
+        "preferred_roles": [
+          "Machine Learning Engineer",
+          "Backend Developer",
+          "DevOps Engineer",
+          "Data Analyst"
+        ],
+        "preferred_role_families": [
+          "Backend",
+          "Data",
+          "DevOps / Cloud",
+          "Machine Learning / AI"
+        ]
+      }
+    },
+    {
+      "name": "suffix_headings",
+      "text": "SUMMARY\nSenior engineer with 2+ years of experience\nTECHNICAL SKILLS:\nPython, React, SQL\nWORK EXPERIENCE (2020-2023)\nBuilt APIs with Django\nPROJECTS\nMachine learning in PyTorch",
+      "expected": {
+        "skills": [
+          "Django",
+          "PyTorch",
+          "Python",
+          "React",
+          "SQL"
+        ],
+        "inferred_roles": [
+          {
+            "role": "Machine Learning Engineer",
+            "confidence": 0.333
+          },
+          {
+            "role": "Frontend Developer",
+            "confidence": 0.222
+          },
+          {
+            "role": "Backend Developer",
+            "confidence": 0.222
+          },
+          {
+            "role": "Data Analyst",
+            "confidence": 0.111
+          }
+        ],
+        "seniority": "senior",
+        "sections": {
+          "summary": "Senior engineer with 2+ years of experience",
+          "skills": "Python, React, SQL",
+          "experience": "Built APIs with Django",
+          "projects": "Machine learning in PyTorch"
+        },
+        "extracted_text_preview": "SUMMARY\nSenior engineer with 2+ years of experience\nTECHNICAL SKILLS:\nPython, React, SQL\nWORK EXPERIENCE (2020-2023)\nBuilt APIs with Django\nPROJECTS\nMachine learning in PyTorch",
+        "preferred_roles": [
+          "Machine Learning Engineer",
+          "Frontend Developer",
+          "Backend Developer",
+          "Data Analyst"
+        ],
+        "preferred_role_families": [
+          "Backend",
+          "Data",
+          "Frontend",
+          "Machine Learning / AI"
+        ]
+      }
+    },
+    {
+      "name": "blank",
+      "text": "",
+      "expected": {
+        "skills": [],
+        "inferred_roles": [],
+        "seniority": "unknown",
+        "sections": {},
+        "extracted_text_preview": "",
+        "preferred_roles": [],
+        "preferred_role_families": []
+      }
+    },
+    {
+      "name": "whitespace_only",
+      "text": "   \n\n  ",
+      "expected": {
+        "skills": [],
+        "inferred_roles": [],
+        "seniority": "unknown",
+        "sections": {},
+        "extracted_text_preview": "   \n\n  ",
+        "preferred_roles": [],
+        "preferred_role_families": []
+      }
+    },
+    {
+      "name": "international_no_seniority",
+      "text": "SUMMARY\nInternational sales manager opening\nEXPERIENCE\nLed regional accounts",
+      "expected": {
+        "skills": [],
+        "inferred_roles": [],
+        "seniority": "unknown",
+        "sections": {
+          "summary": "International sales manager opening",
+          "experience": "Led regional accounts"
+        },
+        "extracted_text_preview": "SUMMARY\nInternational sales manager opening\nEXPERIENCE\nLed regional accounts",
+        "preferred_roles": [],
+        "preferred_role_families": []
+      }
+    },
+    {
+      "name": "junior_frontend",
+      "text": "SUMMARY\nJunior frontend developer\nSKILLS\nJavaScript, React, TypeScript\nEXPERIENCE\nIntern projects with REST APIs",
+      "expected": {
+        "skills": [
+          "JavaScript",
+          "React",
+          "TypeScript"
+        ],
+        "inferred_roles": [
+          {
+            "role": "Frontend Developer",
+            "confidence": 1.0
+          }
+        ],
+        "seniority": "internship",
+        "sections": {
+          "summary": "Junior frontend developer",
+          "skills": "JavaScript, React, TypeScript",
+          "experience": "Intern projects with REST APIs"
+        },
+        "extracted_text_preview": "SUMMARY\nJunior frontend developer\nSKILLS\nJavaScript, React, TypeScript\nEXPERIENCE\nIntern projects with REST APIs",
+        "preferred_roles": [
+          "Frontend Developer"
+        ],
+        "preferred_role_families": [
+          "Frontend"
+        ]
+      }
+    },
+    {
+      "name": "data_roles",
+      "text": "SKILLS\nPandas, SQL, NumPy\nPROJECTS\nDashboards and pipelines",
+      "expected": {
+        "skills": [
+          "NumPy",
+          "Pandas",
+          "SQL"
+        ],
+        "inferred_roles": [
+          {
+            "role": "Backend Developer",
+            "confidence": 0.5
+          },
+          {
+            "role": "Data Analyst",
+            "confidence": 0.25
+          },
+          {
+            "role": "Data Scientist",
+            "confidence": 0.25
+          }
+        ],
+        "seniority": "unknown",
+        "sections": {
+          "skills": "Pandas, SQL, NumPy",
+          "projects": "Dashboards and pipelines"
+        },
+        "extracted_text_preview": "SKILLS\nPandas, SQL, NumPy\nPROJECTS\nDashboards and pipelines",
+        "preferred_roles": [
+          "Backend Developer",
+          "Data Analyst",
+          "Data Scientist"
+        ],
+        "preferred_role_families": [
+          "Backend",
+          "Data"
+        ]
+      }
+    },
+    {
+      "name": "devops_roles",
+      "text": "SUMMARY\nCloud engineer\nSKILLS\nDocker, Kubernetes, AWS\nEXPERIENCE\nCI pipelines",
+      "expected": {
+        "skills": [
+          "AWS",
+          "Docker",
+          "Kubernetes"
+        ],
+        "inferred_roles": [
+          {
+            "role": "DevOps Engineer",
+            "confidence": 1.0
+          }
+        ],
+        "seniority": "unknown",
+        "sections": {
+          "summary": "Cloud engineer",
+          "skills": "Docker, Kubernetes, AWS",
+          "experience": "CI pipelines"
+        },
+        "extracted_text_preview": "SUMMARY\nCloud engineer\nSKILLS\nDocker, Kubernetes, AWS\nEXPERIENCE\nCI pipelines",
+        "preferred_roles": [
+          "DevOps Engineer"
+        ],
+        "preferred_role_families": [
+          "DevOps / Cloud"
+        ]
+      }
+    },
+    {
+      "name": "no_headings",
+      "text": "Just a paragraph about python and django backend work with postgresql databases.",
+      "expected": {
+        "skills": [
+          "Django",
+          "PostgreSQL",
+          "Python"
+        ],
+        "inferred_roles": [
+          {
+            "role": "Backend Developer",
+            "confidence": 1.0
+          }
+        ],
+        "seniority": "unknown",
+        "sections": {
+          "summary": "Just a paragraph about python and django backend work with postgresql databases."
+        },
+        "extracted_text_preview": "Just a paragraph about python and django backend work with postgresql databases.",
+        "preferred_roles": [
+          "Backend Developer"
+        ],
+        "preferred_role_families": [
+          "Backend"
+        ]
+      }
+    },
+    {
+      "name": "education_only",
+      "text": "EDUCATION\nB.Tech Computer Science\nSKILLS\nPython",
+      "expected": {
+        "skills": [
+          "Python"
+        ],
+        "inferred_roles": [],
+        "seniority": "unknown",
+        "sections": {
+          "skills": "Python",
+          "education": "B.Tech Computer Science"
+        },
+        "extracted_text_preview": "EDUCATION\nB.Tech Computer Science\nSKILLS\nPython",
+        "preferred_roles": [],
+        "preferred_role_families": []
+      }
+    }
+  ]
+}

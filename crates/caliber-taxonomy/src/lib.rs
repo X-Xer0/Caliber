@@ -119,6 +119,57 @@ pub fn role_candidates() -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
+/// Lowercase and collapse whitespace (JS/Python `normalizeText`).
+pub fn normalize_text(value: &str) -> String {
+    value
+        .to_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn is_word_char(ch: char) -> bool {
+    ch.is_alphanumeric() || ch == '_'
+}
+
+/// `(?<!\w)needle(?!\w)` containment on already-normalized text.
+pub fn contains_bounded(haystack: &str, needle: &str) -> bool {
+    if needle.is_empty() || needle.len() > haystack.len() {
+        return false;
+    }
+    let hay: Vec<char> = haystack.chars().collect();
+    let nee: Vec<char> = needle.chars().collect();
+    if nee.is_empty() || nee.len() > hay.len() {
+        return false;
+    }
+    for start in 0..=hay.len() - nee.len() {
+        if hay[start..start + nee.len()] != nee[..] {
+            continue;
+        }
+        let before_ok = start == 0 || !is_word_char(hay[start - 1]);
+        let after_index = start + nee.len();
+        let after_ok = after_index >= hay.len() || !is_word_char(hay[after_index]);
+        if before_ok && after_ok {
+            return true;
+        }
+    }
+    false
+}
+
+/// Canonical skills mentioned in text (word-boundary alias match), sorted.
+pub fn extract_skills(text: &str) -> Vec<String> {
+    let normalized = normalize_text(text);
+    let mut found = std::collections::HashSet::new();
+    for (alias, canonical) in skill_aliases() {
+        if contains_bounded(&normalized, &alias) {
+            found.insert(canonical);
+        }
+    }
+    let mut result: Vec<String> = found.into_iter().collect();
+    result.sort();
+    result
+}
+
 /// Sorted unique role families for the given roles (unknown roles dropped).
 pub fn role_families_for_roles(roles: &[String]) -> Vec<String> {
     let families = role_families();
