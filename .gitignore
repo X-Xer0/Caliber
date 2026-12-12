@@ -9,7 +9,6 @@ pip-log.txt
 pip-delete-this-directory.txt
 
 # Node
-backened/node_modules/
 node_modules/
 
 # IDE
@@ -35,7 +34,6 @@ logs/
 *.sqlite3
 
 next-app/.next
-.github/
 
 # ignore uploads
 **/uploads/

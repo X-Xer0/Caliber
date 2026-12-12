@@ -1,7 +1,8 @@
 {
-  "name": "backened",
+  "name": "backend",
   "version": "1.0.0",
   "description": "Caliber Job Scraping Backend API",
+  "private": true,
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -14,20 +15,14 @@
     "nodejs"
   ],
   "author": "",
-  "license": "ISC",
+  "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
-    "bcryptjs": "^2.4.3",
-    "body-parser": "^2.2.0",
-    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
-    "csurf": "^1.2.2",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "express-rate-limit": "^7.4.1",
     "helmet": "^7.2.0",
-    "jsonwebtoken": "^9.0.2",
-    "mongodb": "^7.1.0",
     "mongoose": "^9.0.0",
     "multer": "^2.0.2"
   },

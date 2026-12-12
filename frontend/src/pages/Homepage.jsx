@@ -71,21 +71,21 @@ function Homepage() {
               </Link>
             </div>
 
-            {/* Stats */}
+            {/* Facts */}
             <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl mx-auto">
               <div className="bg-slate-900 border border-slate-800 p-6 rounded-lg shadow-md">
-                <div className="text-4xl font-bold text-accent mb-2">50K+</div>
-                <div className="text-slate-400 font-medium">Jobs Scraped</div>
+                <div className="text-4xl font-bold text-accent mb-2">2</div>
+                <div className="text-slate-400 font-medium">Job sources</div>
               </div>
               <div className="bg-slate-900 border border-slate-800 p-6 rounded-lg shadow-md">
-                <div className="text-4xl font-bold text-accent mb-2">2</div>
+                <div className="text-4xl font-bold text-accent mb-2">100%</div>
                 <div className="text-slate-400 font-medium">
-                  Major Platforms
+                  Local — your data stays on this machine
                 </div>
               </div>
               <div className="bg-slate-900 border border-slate-800 p-6 rounded-lg shadow-md">
-                <div className="text-4xl font-bold text-accent mb-2">24/7</div>
-                <div className="text-slate-400 font-medium">Auto Updates</div>
+                <div className="text-4xl font-bold text-accent mb-2">Rust</div>
+                <div className="text-slate-400 font-medium">Ranking engine</div>
               </div>
             </div>
           </div>
@@ -297,36 +297,36 @@ function Homepage() {
               <h3 className="text-slate-100 font-semibold mb-4">Quick Links</h3>
               <ul className="space-y-2 text-sm">
                 <li>
-                  <a
-                    href="#"
+                  <Link
+                    to="/jobs"
                     className="text-slate-500 hover:text-slate-100 transition-colors"
                   >
-                    About Us
-                  </a>
+                    Browse jobs
+                  </Link>
                 </li>
                 <li>
-                  <a
-                    href="#"
+                  <Link
+                    to="/dashboard"
                     className="text-slate-500 hover:text-slate-100 transition-colors"
                   >
-                    Features
-                  </a>
+                    Dashboard
+                  </Link>
                 </li>
                 <li>
-                  <a
-                    href="#"
+                  <Link
+                    to="/upload"
                     className="text-slate-500 hover:text-slate-100 transition-colors"
                   >
-                    Privacy Policy
-                  </a>
+                    Upload resume
+                  </Link>
                 </li>
                 <li>
-                  <a
-                    href="#"
+                  <Link
+                    to="/saved"
                     className="text-slate-500 hover:text-slate-100 transition-colors"
                   >
-                    Terms of Service
-                  </a>
+                    Saved jobs
+                  </Link>
                 </li>
               </ul>
             </div>
