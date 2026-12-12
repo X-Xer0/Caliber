@@ -1,5 +1,8 @@
 import Job from '../models/jobs.js';
-import User from '../models/user.js';
+import LocalProfile, {
+  LOCAL_PROFILE_KEY,
+  getLocalProfileDocument,
+} from '../models/localProfile.js';
 import AppError from '../utils/appError.js';
 import intelligenceService from './intelligenceService.js';
 import jobNormalizationService from './jobNormalizationService.js';
@@ -26,12 +29,31 @@ const topKeys = (input, limit = 5) =>
     .map(([key]) => key);
 
 class ProfileService {
-  async getUser(userId) {
-    const user = await User.findById(userId).lean();
-    if (!user) {
-      throw new AppError('User not found', 404);
-    }
-    return user;
+  async getLocalProfile() {
+    return getLocalProfileDocument();
+  }
+
+  hasStoredProfile(localProfile = {}) {
+    const profile = localProfile.profile || {};
+    return Boolean(
+      profile.resumeUploadedAt ||
+        (profile.skills || []).length ||
+        (profile.preferredRoles || []).length ||
+        (profile.preferredRoleFamilies || []).length ||
+        (localProfile.activity?.savedJobIds || []).length ||
+        (localProfile.activity?.viewedJobIds || []).length ||
+        (localProfile.activity?.appliedJobIds || []).length,
+    );
+  }
+
+  async getProfileInfo() {
+    const localProfile = await this.getLocalProfile();
+    const recommendationProfile =
+      await this.buildRecommendationProfile(localProfile);
+    return {
+      profile: this.serializeProfile(localProfile),
+      hasProfile: this.hasRecommendationProfile(recommendationProfile),
+    };
   }
 
   mapEngineProfile(userProfile = {}) {
@@ -122,53 +144,53 @@ class ProfileService {
     );
   }
 
-  async updateResumeProfile(userId, analysis, file) {
+  async updateResumeProfile(analysis, file) {
     const profile = this.buildProfilePayload({
       parsedResume: analysis.parsed_resume,
       userProfile: analysis.user_profile,
       file,
     });
 
-    await User.findByIdAndUpdate(
-      userId,
+    await LocalProfile.findOneAndUpdate(
+      { key: LOCAL_PROFILE_KEY },
       {
         $set: {
+          key: LOCAL_PROFILE_KEY,
           profile,
           'activity.lastActiveAt': new Date(),
         },
       },
-      { new: true },
+      { upsert: true, new: true, runValidators: true },
     );
 
     return profile;
   }
 
-  async updatePreferences(userId, input) {
+  async updatePreferences(input) {
     const updates = this.sanitizePreferenceInput(input);
 
-    const user = await User.findByIdAndUpdate(
-      userId,
+    const localProfile = await LocalProfile.findOneAndUpdate(
+      { key: LOCAL_PROFILE_KEY },
       {
-        $set: Object.fromEntries(
-          Object.entries(updates).map(([key, value]) => [`profile.${key}`, value]),
-        ),
+        $set: {
+          key: LOCAL_PROFILE_KEY,
+          ...Object.fromEntries(
+            Object.entries(updates).map(([key, value]) => [`profile.${key}`, value]),
+          ),
+        },
       },
-      { new: true },
+      { upsert: true, new: true, runValidators: true },
     ).lean();
 
-    if (!user) {
-      throw new AppError('User not found', 404);
-    }
-
-    return this.serializeProfile(user);
+    return this.serializeProfile(localProfile);
   }
 
-  async recordInteraction(userId, { jobId, type, active = true }) {
-    if (!jobId) {
+  async recordInteraction({ jobId, type, active = true } = {}) {
+    if (!jobId || typeof jobId !== 'string') {
       throw new AppError('Job ID is required', 400);
     }
 
-    if (!interactionFieldMap[type]) {
+    if (typeof type !== 'string' || !Object.hasOwn(interactionFieldMap, type)) {
       throw new AppError('Unsupported interaction type', 400);
     }
 
@@ -190,18 +212,20 @@ class ProfileService {
             $set: { 'activity.lastActiveAt': new Date() },
           };
 
-    const user = await User.findByIdAndUpdate(userId, update, {
-      new: true,
-    }).lean();
+    const localProfile = await LocalProfile.findOneAndUpdate(
+      { key: LOCAL_PROFILE_KEY },
+      update,
+      { upsert: true, new: true },
+    ).lean();
 
     return {
       jobId,
       type,
       active: isActive,
       counts: {
-        saved: user?.activity?.savedJobIds?.length || 0,
-        viewed: user?.activity?.viewedJobIds?.length || 0,
-        applied: user?.activity?.appliedJobIds?.length || 0,
+        saved: localProfile?.activity?.savedJobIds?.length || 0,
+        viewed: localProfile?.activity?.viewedJobIds?.length || 0,
+        applied: localProfile?.activity?.appliedJobIds?.length || 0,
       },
     };
   }
@@ -258,9 +282,9 @@ class ProfileService {
     };
   }
 
-  async buildRecommendationProfile(user) {
-    const profile = user.profile || {};
-    const behaviorWeights = await this.buildBehaviorWeights(user);
+  async buildRecommendationProfile(localProfile) {
+    const profile = localProfile.profile || {};
+    const behaviorWeights = await this.buildBehaviorWeights(localProfile);
 
     const preferredRoles = profile.preferredRoles || [];
     const preferredRoleFamilies =
@@ -276,7 +300,7 @@ class ProfileService {
         : topKeys(behaviorWeights.skill_weights, 10);
 
     return {
-      user_id: String(user._id),
+      user_id: String(localProfile._id || 'local'),
       preferred_roles: preferredRoles,
       preferred_role_families: preferredRoleFamilies,
       skills,
@@ -300,8 +324,13 @@ class ProfileService {
     );
   }
 
-  async recommendForUserDocument(user, { limit = 20, candidateLimit = 500 } = {}) {
-    const profile = await this.buildRecommendationProfile(user);
+  async recommendForUserDocument(
+    localProfile,
+    { limit = 20, candidateLimit = 500, recommendationProfile } = {},
+  ) {
+    const profile =
+      recommendationProfile ||
+      (await this.buildRecommendationProfile(localProfile));
     if (!this.hasRecommendationProfile(profile)) {
       return [];
     }
@@ -327,13 +356,13 @@ class ProfileService {
 
     const jobsById = new Map(jobs.map(job => [String(job._id), job]));
     const savedJobIds = new Set(
-      (user.activity?.savedJobIds || []).map(value => String(value)),
+      (localProfile.activity?.savedJobIds || []).map(value => String(value)),
     );
     const viewedJobIds = new Set(
-      (user.activity?.viewedJobIds || []).map(value => String(value)),
+      (localProfile.activity?.viewedJobIds || []).map(value => String(value)),
     );
     const appliedJobIds = new Set(
-      (user.activity?.appliedJobIds || []).map(value => String(value)),
+      (localProfile.activity?.appliedJobIds || []).map(value => String(value)),
     );
 
     return (response.recommendations || [])
@@ -356,17 +385,19 @@ class ProfileService {
       .filter(Boolean);
   }
 
-  async getRecommendations(userId, options = {}) {
-    const user = await this.getUser(userId);
-    return this.recommendForUserDocument(user, options);
+  async getRecommendations(options = {}) {
+    const localProfile = await this.getLocalProfile();
+    return this.recommendForUserDocument(localProfile, options);
   }
 
-  async getDashboard(userId) {
-    const user = await this.getUser(userId);
-    const recommendationProfile = await this.buildRecommendationProfile(user);
-    const recommendations = await this.recommendForUserDocument(user, {
+  async getDashboard() {
+    const localProfile = await this.getLocalProfile();
+    const recommendationProfile =
+      await this.buildRecommendationProfile(localProfile);
+    const recommendations = await this.recommendForUserDocument(localProfile, {
       limit: 8,
       candidateLimit: 500,
+      recommendationProfile,
     });
 
     const totalActiveJobs = await Job.countDocuments({ isActive: true });
@@ -374,18 +405,18 @@ class ProfileService {
 
     return {
       hasProfile: this.hasRecommendationProfile(recommendationProfile),
-      profile: this.serializeProfile(user),
+      profile: this.serializeProfile(localProfile),
       metrics: {
         jobsFound: totalActiveJobs,
-        saved: user.activity?.savedJobIds?.length || 0,
-        viewed: user.activity?.viewedJobIds?.length || 0,
-        applied: user.activity?.appliedJobIds?.length || 0,
+        saved: localProfile.activity?.savedJobIds?.length || 0,
+        viewed: localProfile.activity?.viewedJobIds?.length || 0,
+        applied: localProfile.activity?.appliedJobIds?.length || 0,
         sources: activeSources.length,
       },
       recommendations,
-      savedJobIds: (user.activity?.savedJobIds || []).map(value => String(value)),
-      viewedJobIds: (user.activity?.viewedJobIds || []).map(value => String(value)),
-      appliedJobIds: (user.activity?.appliedJobIds || []).map(value => String(value)),
+      savedJobIds: (localProfile.activity?.savedJobIds || []).map(value => String(value)),
+      viewedJobIds: (localProfile.activity?.viewedJobIds || []).map(value => String(value)),
+      appliedJobIds: (localProfile.activity?.appliedJobIds || []).map(value => String(value)),
     };
   }
 }

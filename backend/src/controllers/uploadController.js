@@ -12,16 +12,14 @@ class UploadController {
       }
 
       const analysis = await intelligenceService.analyzeResume({
-        userId: req.user.id,
         filePath: resolve(req.file.path),
       });
 
       const profile = await profileService.updateResumeProfile(
-        req.user.id,
         analysis,
         req.file,
       );
-      const recommendations = await profileService.getRecommendations(req.user.id, {
+      const recommendations = await profileService.getRecommendations({
         limit: 12,
       });
 

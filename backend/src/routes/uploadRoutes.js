@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import uploadController from '../controllers/uploadController.js';
-import requireAuth from '../middleware/requireAuth.js';
+import { uploadLimiter } from '../middleware/rateLimiters.js';
 import { ensureUploadsDir, uploadsDir } from '../config/paths.js';
 
 const router = Router();
@@ -23,7 +23,7 @@ const upload = multer({
 
 router.post(
   '/',
-  requireAuth,
+  uploadLimiter,
   upload.single('pdfFile'),
   uploadController.uploadPDF.bind(uploadController),
 );

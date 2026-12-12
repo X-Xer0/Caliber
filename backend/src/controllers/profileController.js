@@ -3,13 +3,13 @@ import profileService from '../services/profileService.js';
 class ProfileController {
   async getProfile(req, res, next) {
     try {
-      const dashboard = await profileService.getDashboard(req.user.id);
+      const { profile, hasProfile } = await profileService.getProfileInfo();
 
       res.status(200).json({
         success: true,
         data: {
-          profile: dashboard.profile,
-          hasProfile: dashboard.hasProfile,
+          profile,
+          hasProfile,
         },
       });
     } catch (error) {
@@ -19,7 +19,7 @@ class ProfileController {
 
   async updatePreferences(req, res, next) {
     try {
-      const profile = await profileService.updatePreferences(req.user.id, req.body);
+      const profile = await profileService.updatePreferences(req.body || {});
 
       res.status(200).json({
         success: true,
@@ -33,8 +33,11 @@ class ProfileController {
 
   async getRecommendations(req, res, next) {
     try {
-      const limit = Number.parseInt(req.query.limit, 10) || 20;
-      const recommendations = await profileService.getRecommendations(req.user.id, {
+      const parsed = Number.parseInt(req.query.limit, 10);
+      const limit = Number.isFinite(parsed)
+        ? Math.min(100, Math.max(1, parsed))
+        : 20;
+      const recommendations = await profileService.getRecommendations({
         limit,
       });
 
@@ -52,7 +55,7 @@ class ProfileController {
 
   async getDashboard(req, res, next) {
     try {
-      const dashboard = await profileService.getDashboard(req.user.id);
+      const dashboard = await profileService.getDashboard();
 
       res.status(200).json({
         success: true,
@@ -65,7 +68,7 @@ class ProfileController {
 
   async updateInteraction(req, res, next) {
     try {
-      const result = await profileService.recordInteraction(req.user.id, req.body);
+      const result = await profileService.recordInteraction(req.body || {});
 
       res.status(200).json({
         success: true,

@@ -1,7 +1,7 @@
 import pythonExecutor from './pythonExecutor.js';
 
 class IntelligenceService {
-  async analyzeResume({ userId, filePath }) {
+  async analyzeResume({ userId = 'local', filePath }) {
     return pythonExecutor.runIntelligence('analyze_resume', {
       user_id: userId,
       file_path: filePath,

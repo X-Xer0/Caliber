@@ -23,20 +23,20 @@ function Homepage() {
               <span className="text-2xl font-bold text-slate-100">Caliber</span>
             </div>
 
-            {/* Auth Buttons */}
+            {/* Local app actions (no sign-in) */}
             <div className="flex items-center space-x-4">
               <Link
-                to="/login"
+                to="/jobs"
                 className="px-4 py-2 text-slate-400 hover:text-slate-100 font-medium transition-colors"
               >
-                Login
+                Browse Jobs
               </Link>
 
               <Link
-                to="/signup"
+                to="/dashboard"
                 className="px-6 py-2 bg-accent text-white rounded-lg hover:bg-accent/90 transition-colors font-medium shadow-md"
               >
-                Sign Up
+                Dashboard
               </Link>
             </div>
           </div>

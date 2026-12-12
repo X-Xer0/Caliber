@@ -1,14 +1,13 @@
 import { Router } from 'express';
 import profileController from '../controllers/profileController.js';
-import requireAuth from '../middleware/requireAuth.js';
+import { mutationLimiter } from '../middleware/rateLimiters.js';
 
 const router = Router();
-
-router.use(requireAuth);
 
 router.get('/', profileController.getProfile.bind(profileController));
 router.put(
   '/preferences',
+  mutationLimiter,
   profileController.updatePreferences.bind(profileController),
 );
 router.get(
@@ -18,6 +17,7 @@ router.get(
 router.get('/dashboard', profileController.getDashboard.bind(profileController));
 router.post(
   '/interactions',
+  mutationLimiter,
   profileController.updateInteraction.bind(profileController),
 );
 

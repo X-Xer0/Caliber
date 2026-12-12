@@ -1,39 +1,41 @@
 import rateLimit from 'express-rate-limit';
 
-const defaultWindowMs = parseInt(
-    process.env.RATE_LIMIT_WINDOW_MS || String(15 * 60 * 1000),
-    10,
+function positiveInt(value, fallback) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+const windowMs = positiveInt(
+  process.env.RATE_LIMIT_WINDOW_MS,
+  15 * 60 * 1000,
 );
 
-export const authLimiter = rateLimit({
-    windowMs: defaultWindowMs,
-    max: parseInt(process.env.RATE_LIMIT_MAX || '20', 10),
+function makeLimiter(max, message) {
+  return rateLimit({
+    windowMs,
+    max,
     standardHeaders: true,
     legacyHeaders: false,
     message: {
-        success: false,
-        message: 'Too many requests. Please try again soon.',
+      success: false,
+      message,
     },
-});
+  });
+}
 
-export const passwordResetLimiter = rateLimit({
-    windowMs: defaultWindowMs,
-    max: parseInt(process.env.RATE_LIMIT_RESET_MAX || '5', 10),
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-        success: false,
-        message: 'Too many reset attempts. Please try again later.',
-    },
-});
+// Single-user localhost limits: generous for interactive use, still bounded
+// so a runaway loop cannot spawn scrapers or fill the disk without pause.
+export const scrapeLimiter = makeLimiter(
+  positiveInt(process.env.RATE_LIMIT_SCRAPE_MAX, 20),
+  'Too many scrape requests. Please try again soon.',
+);
 
-export const refreshLimiter = rateLimit({
-    windowMs: defaultWindowMs,
-    max: parseInt(process.env.RATE_LIMIT_REFRESH_MAX || '60', 10),
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-        success: false,
-        message: 'Too many refresh requests. Please try again later.',
-    },
-});
+export const uploadLimiter = makeLimiter(
+  positiveInt(process.env.RATE_LIMIT_UPLOAD_MAX, 20),
+  'Too many upload requests. Please try again soon.',
+);
+
+export const mutationLimiter = makeLimiter(
+  positiveInt(process.env.RATE_LIMIT_MUTATION_MAX, 120),
+  'Too many requests. Please try again soon.',
+);

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 const router = Router();
 import jobController from '../controllers/jobController.js';
+import { mutationLimiter } from '../middleware/rateLimiters.js';
 
 // GET /api/jobs - Get all jobs with filters
 router.get('/', jobController.getJobs.bind(jobController));
@@ -12,6 +13,6 @@ router.get('/stats', jobController.getStats.bind(jobController));
 router.get('/:id', jobController.getJobById.bind(jobController));
 
 // DELETE /api/jobs/old - Delete old jobs
-router.delete('/old', jobController.deleteOldJobs.bind(jobController));
+router.delete('/old', mutationLimiter, jobController.deleteOldJobs.bind(jobController));
 
 export default router;
