@@ -1,0 +1,219 @@
+{
+  "now": "2026-12-12T13:09:32.794Z",
+  "inputs": [
+    {
+      "source": "linkedin",
+      "job": {
+        "job_id": "111",
+        "job_title": "Frontend Developer (React)",
+        "company_name": "Acme",
+        "job_location": "Pune, India",
+        "salary": "₹12-18 LPA",
+        "time_posted": "2 days ago",
+        "job_link": "https://www.linkedin.com/jobs/view/111",
+        "description": "Build React and TypeScript apps with Node.js",
+        "num_applicants": "42"
+      }
+    },
+    {
+      "source": "naukri",
+      "job": {
+        "job_id": "222",
+        "job_title": "Backend Engineer - International Team",
+        "company_name": "Beta Systems",
+        "job_location": "Bengaluru",
+        "salary": "₹6,00,000 - ₹10,00,000",
+        "time_posted": "3 months ago",
+        "job_link": "https://www.naukri.com/job-listings/222",
+        "description": "Django and PostgreSQL with Docker on AWS. Senior team.",
+        "experience_required": "5+ years"
+      }
+    },
+    {
+      "source": "linkedin",
+      "job": {
+        "job_id": "333",
+        "job_title": "Machine Learning Intern",
+        "company_name": "Gamma AI",
+        "job_location": "Remote",
+        "salary": "Not Disclosed",
+        "time_posted": "5 hours ago",
+        "job_link": "javascript:alert(1)",
+        "description": "PyTorch and NLP projects with Python and pandas"
+      }
+    },
+    {
+      "source": "naukri",
+      "job": {}
+    },
+    {
+      "source": "linkedin",
+      "job": {
+        "job_id": "555",
+        "job_title": "Data Analyst",
+        "company_name": "Delta",
+        "job_location": "Hybrid - Mumbai",
+        "salary": "$120k",
+        "time_posted": "2026-01-15T10:30:00.000Z",
+        "job_link": "https://www.linkedin.com/jobs/view/555",
+        "description": "SQL, pandas, numpy dashboards"
+      }
+    }
+  ],
+  "expected": [
+    {
+      "jobId": "111",
+      "title": "Frontend Developer (React)",
+      "normalizedTitle": "frontend developer (react)",
+      "company": "Acme",
+      "timePosted": "2 days ago",
+      "numApplicants": 42,
+      "jobUrl": "https://www.linkedin.com/jobs/view/111",
+      "location": "Pune, India",
+      "locationCity": "Pune",
+      "locationCountry": "India",
+      "salary": "₹12-18 LPA",
+      "salaryMin": 1200000,
+      "salaryMax": 1800000,
+      "source": "linkedin",
+      "remoteType": "onsite",
+      "employmentType": "unknown",
+      "seniority": "unknown",
+      "roleFamily": "Frontend",
+      "skills": [
+        "JavaScript",
+        "Node.js",
+        "React",
+        "TypeScript"
+      ],
+      "experienceRequired": "",
+      "description": "Build React and TypeScript apps with Node.js",
+      "postedAt": "2026-12-10T13:09:32.794Z",
+      "canonicalJobId": "b5d1b488074d1e33cd0dd336aea4854ba9b47844",
+      "scrapedAt": "2026-12-12T13:09:32.794Z",
+      "isActive": true
+    },
+    {
+      "jobId": "222",
+      "title": "Backend Engineer - International Team",
+      "normalizedTitle": "backend engineer - international team",
+      "company": "Beta Systems",
+      "timePosted": "3 months ago",
+      "numApplicants": 0,
+      "jobUrl": "https://www.naukri.com/job-listings/222",
+      "location": "Bengaluru",
+      "locationCity": "Bengaluru",
+      "locationCountry": "India",
+      "salary": "₹6,00,000 - ₹10,00,000",
+      "salaryMin": 600000,
+      "salaryMax": 1000000,
+      "source": "naukri",
+      "remoteType": "onsite",
+      "employmentType": "internship",
+      "seniority": "senior",
+      "roleFamily": "Backend",
+      "skills": [
+        "AWS",
+        "Django",
+        "Docker",
+        "PostgreSQL"
+      ],
+      "experienceRequired": "5+ years",
+      "description": "Django and PostgreSQL with Docker on AWS. Senior team.",
+      "postedAt": "2026-09-12T13:09:32.799Z",
+      "canonicalJobId": "3b8ab138200f829cbab1c96d247121c3710d7bf9",
+      "scrapedAt": "2026-12-12T13:09:32.794Z",
+      "isActive": true
+    },
+    {
+      "jobId": "333",
+      "title": "Machine Learning Intern",
+      "normalizedTitle": "machine learning intern",
+      "company": "Gamma AI",
+      "timePosted": "5 hours ago",
+      "numApplicants": 0,
+      "jobUrl": "",
+      "location": "Remote",
+      "locationCity": null,
+      "locationCountry": null,
+      "salary": "Not Disclosed",
+      "salaryMin": null,
+      "salaryMax": null,
+      "source": "linkedin",
+      "remoteType": "remote",
+      "employmentType": "internship",
+      "seniority": "internship",
+      "roleFamily": "Data",
+      "skills": [
+        "NLP",
+        "Pandas",
+        "PyTorch",
+        "Python"
+      ],
+      "experienceRequired": "",
+      "description": "PyTorch and NLP projects with Python and pandas",
+      "postedAt": "2026-12-12T08:09:32.800Z",
+      "canonicalJobId": "1916a966636de0fdf85cff3456671c9aa1159208",
+      "scrapedAt": "2026-12-12T13:09:32.794Z",
+      "isActive": true
+    },
+    {
+      "jobId": "4b40dbfd66973e9f",
+      "title": "No Title",
+      "normalizedTitle": "no title",
+      "company": "No Company",
+      "timePosted": "Recently",
+      "numApplicants": 0,
+      "jobUrl": "",
+      "location": "Remote/Not Specified",
+      "locationCity": "Not Specified",
+      "locationCountry": null,
+      "salary": "Not Disclosed",
+      "salaryMin": null,
+      "salaryMax": null,
+      "source": "naukri",
+      "remoteType": "remote",
+      "employmentType": "unknown",
+      "seniority": "unknown",
+      "roleFamily": "Software Engineering",
+      "skills": [],
+      "experienceRequired": "",
+      "description": "",
+      "postedAt": "2026-12-12T13:09:32.800Z",
+      "canonicalJobId": "4b40dbfd66973e9f16134c64c779386bec6608d6",
+      "scrapedAt": "2026-12-12T13:09:32.794Z",
+      "isActive": true
+    },
+    {
+      "jobId": "555",
+      "title": "Data Analyst",
+      "normalizedTitle": "data analyst",
+      "company": "Delta",
+      "timePosted": "2026-01-15T10:30:00.000Z",
+      "numApplicants": 0,
+      "jobUrl": "https://www.linkedin.com/jobs/view/555",
+      "location": "Hybrid - Mumbai",
+      "locationCity": null,
+      "locationCountry": null,
+      "salary": "$120k",
+      "salaryMin": 120000,
+      "salaryMax": 120000,
+      "source": "linkedin",
+      "remoteType": "hybrid",
+      "employmentType": "unknown",
+      "seniority": "unknown",
+      "roleFamily": "Backend",
+      "skills": [
+        "NumPy",
+        "Pandas",
+        "SQL"
+      ],
+      "experienceRequired": "",
+      "description": "SQL, pandas, numpy dashboards",
+      "postedAt": "2026-01-15T10:30:00.000Z",
+      "canonicalJobId": "b586d49cbbeb591ef6fcd945111b6ba0d955bb26",
+      "scrapedAt": "2026-12-12T13:09:32.794Z",
+      "isActive": true
+    }
+  ]
+}

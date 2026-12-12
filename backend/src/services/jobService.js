@@ -1,6 +1,7 @@
 import Job from '../models/jobs.js';
 import AppError from '../utils/appError.js';
 import jobNormalizationService from './jobNormalizationService.js';
+import sidecarExecutor from './sidecarExecutor.js';
 
 const SOURCE_VALUES = new Set([
   'linkedin',
@@ -64,10 +65,20 @@ class JobService {
 
     if (!jobs || jobs.length === 0) return results;
 
+    // Rust normalization sidecar when built (CALIBER_NORMALIZE=js forces
+    // the JS implementation); sidecarExecutor falls back internally.
+    const rustMapped = await sidecarExecutor.normalizeJobs(
+      jobs,
+      source,
+      new Date().toISOString(),
+    );
+
     const bulkOps = [];
-    for (const jobData of jobs) {
+    for (const [index, jobData] of jobs.entries()) {
       try {
-        const mapped = this.mapJobData(jobData, source);
+        const mapped = rustMapped
+          ? rustMapped[index]
+          : this.mapJobData(jobData, source);
         bulkOps.push({
           updateOne: {
             filter: { jobId: mapped.jobId, source: mapped.source },

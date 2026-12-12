@@ -39,3 +39,6 @@ next-app/.next
 
 # ignore uploads
 **/uploads/
+
+# Rust build output
+crates/target/

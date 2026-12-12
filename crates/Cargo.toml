@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = [
+  "caliber-taxonomy",
+  "caliber-normalize",
+  "caliber-engine",
+  "caliber-resume",
+]
+
+[workspace.package]
+edition = "2021"
+license = "LicenseRef-AllRightsReserved"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+sha1 = "0.10"
