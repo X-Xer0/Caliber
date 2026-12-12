@@ -79,6 +79,8 @@ def scrape_linkedin_jobs(keyword: str, location: str, max_pages: int = 1):
                 "num_applicants": None,
                 "job_id": job_id,
                 "job_link": f"https://www.linkedin.com/jobs/view/{job_id}",
+                "job_location": None,
+                "description": "",
             }
 
             title_element = job_soup.select_one("h2.topcard__title")
@@ -89,9 +91,29 @@ def scrape_linkedin_jobs(keyword: str, location: str, max_pages: int = 1):
             if company_element:
                 job_post["company_name"] = company_element.get_text(strip=True)
 
+            location_element = (
+                job_soup.select_one("span.topcard__flavor.topcard__flavor--bullet")
+                or job_soup.select_one("span.topcard__flavor--bullet")
+                or job_soup.select_one("div.topcard__flavor-row span")
+            )
+            if location_element:
+                job_post["job_location"] = location_element.get_text(strip=True)
+
             time_element = job_soup.select_one("span.posted-time-ago__text")
             if time_element:
                 job_post["time_posted"] = time_element.get_text(strip=True)
+
+            description_element = (
+                job_soup.select_one("div.show-more-less-html__markup")
+                or job_soup.select_one("section.show-more-less-html")
+                or job_soup.select_one("div.description__text")
+            )
+            if description_element:
+                job_post["description"] = re.sub(
+                    r"\s+",
+                    " ",
+                    description_element.get_text(" ", strip=True),
+                )
 
             applicants_element = job_soup.select_one(
                 "figcaption.num-applicants__caption"

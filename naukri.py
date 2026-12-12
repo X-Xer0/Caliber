@@ -11,6 +11,16 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
 
+def extract_text_from_selectors(soup, selectors, default=""):
+    for selector in selectors:
+        element = soup.select_one(selector)
+        if element:
+            text = element.get_text(" ", strip=True)
+            if text:
+                return text
+    return default
+
+
 def setup_driver():
     """Universal setup: Detects my Linux paths, otherwise defaults to Chrome."""
 
@@ -87,6 +97,7 @@ def scrape_job_details(job_url, driver):
 
     time_posted = "Recently"
     num_applicants = 0
+    experience_required = ""
 
     # Sibling Lookup Logic
     stats_container = soup.select_one("div.styles_jhc__jd-stats__KrId0")
@@ -105,9 +116,20 @@ def scrape_job_details(job_url, driver):
                 elif "applicants:" in label_text:
                     match = re.search(r"\d+", val_text)
                     num_applicants = int(match.group()) if match else 0
+                elif "experience:" in label_text:
+                    experience_required = val_text
 
     job_title = soup.select_one("h1.styles_jd-header-title__rZwM1")
     company_name = soup.select_one("div.styles_jd-header-comp-name__MvqAI > a")
+    description = extract_text_from_selectors(
+        soup,
+        [
+            "div.styles_JDC__dang-inner-html__h0K4t",
+            "section.styles_job-desc-container__txpYf",
+            "div.styles_job-desc-container__txpYf",
+        ],
+        default="",
+    )
 
     # Dictionary Keys and Selectors
     job_data = {
@@ -128,6 +150,7 @@ def scrape_job_details(job_url, driver):
             )
             else "No Location"
         ),
+        "experience_required": experience_required,
         "salary": (
             soup.select_one(
                 "div.styles_jhc__exp-salary-container__NXsVd div.styles_jhc__salary__jdfEC span"
@@ -137,6 +160,7 @@ def scrape_job_details(job_url, driver):
             )
             else "Not Disclosed"
         ),
+        "description": description,
     }
 
     return job_data
