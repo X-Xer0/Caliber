@@ -1,6 +1,19 @@
 import { useState } from 'react';
 import { Zap, Briefcase, Menu, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
+
+const NAV_LINKS = [
+  { to: '/jobs', label: 'Jobs' },
+  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/upload', label: 'Resume' },
+  { to: '/saved', label: 'Saved' },
+  { to: '/profile', label: 'Profile' },
+];
+
+const SOURCES = [
+  { id: 'linkedin', label: 'LinkedIn' },
+  { id: 'naukri', label: 'Naukri' },
+];
 
 export default function Header({
   onScrape,
@@ -9,173 +22,101 @@ export default function Header({
 }) {
   const [showMenu, setShowMenu] = useState(false);
   const isAnyScraping = scrapingLinkedIn || scrapingNaukri;
+  const busyBySource = { linkedin: scrapingLinkedIn, naukri: scrapingNaukri };
 
   const handleScrape = async source => {
     await onScrape(source);
     setShowMenu(false);
   };
 
+  const scrapeButton = (source, className) => (
+    <button
+      key={source.id}
+      type="button"
+      onClick={() => handleScrape(source.id)}
+      disabled={isAnyScraping}
+      className={className}
+      title={
+        busyBySource[source.id]
+          ? `Scraping ${source.label}...`
+          : isAnyScraping
+            ? 'Another scrape in progress'
+            : `Scrape ${source.label} jobs`
+      }
+    >
+      <Zap
+        size={14}
+        aria-hidden="true"
+        className={busyBySource[source.id] ? 'animate-spin' : ''}
+      />
+      <span>{busyBySource[source.id] ? 'Scraping...' : source.label}</span>
+    </button>
+  );
+
+  const navLinkClass = ({ isActive }) =>
+    `px-3 py-2 text-sm font-medium transition-colors ${
+      isActive
+        ? 'text-ink underline decoration-marker decoration-[3px] underline-offset-8'
+        : 'text-fade hover:text-ink'
+    }`;
+
   return (
-    <header className="bg-slate-900 border-b border-slate-800 sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-        {/* Logo */}
-        <Link
-          to="/"
-          className="flex items-center gap-2 hover:opacity-80 transition-opacity"
-        >
-          <div className="bg-accent p-2 rounded-lg">
-            <Briefcase className="text-white" size={24} />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-100 hidden sm:block">
-            Caliber
-          </h1>
+    <header className="bg-sheet border-b border-line sticky top-0 z-50">
+      <div className="max-w-[1200px] mx-auto px-4 h-14 flex items-center justify-between gap-4">
+        <Link to="/" className="flex items-center gap-2 shrink-0">
+          <span className="bg-pine text-white p-1.5 rounded-md">
+            <Briefcase size={18} aria-hidden="true" />
+          </span>
+          <span className="text-xl font-bold text-ink">Caliber</span>
         </Link>
 
-        {/* Desktop Menu */}
-        <nav className="hidden sm:flex items-center gap-3">
-          <Link
-            to="/jobs"
-            className="px-4 py-2 text-slate-300 hover:text-slate-100 transition-colors"
-          >
-            Jobs
-          </Link>
-          <Link
-            to="/dashboard"
-            className="px-4 py-2 text-slate-300 hover:text-slate-100 transition-colors"
-          >
-            Dashboard
-          </Link>
-          <Link
-            to="/upload"
-            className="px-4 py-2 text-slate-300 hover:text-slate-100 transition-colors"
-          >
-            Resume
-          </Link>
-          <Link
-            to="/saved"
-            className="px-4 py-2 text-slate-300 hover:text-slate-100 transition-colors"
-          >
-            Saved
-          </Link>
-          <Link
-            to="/profile"
-            className="px-4 py-2 text-slate-300 hover:text-slate-100 transition-colors"
-          >
-            Profile
-          </Link>
-          <button
-            onClick={() => handleScrape('linkedin')}
-            disabled={isAnyScraping}
-            className="auth-button flex items-center justify-center gap-2 px-6 py-3 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-            title={
-              scrapingLinkedIn
-                ? 'Scraping LinkedIn...'
-                : isAnyScraping
-                  ? 'Another scrape in progress'
-                  : 'Scrape LinkedIn jobs'
-            }
-          >
-            <Zap size={18} className={scrapingLinkedIn ? 'animate-spin' : ''} />
-            <span>{scrapingLinkedIn ? 'Scraping...' : 'Scrape LinkedIn'}</span>
-          </button>
-          <button
-            onClick={() => handleScrape('naukri')}
-            disabled={isAnyScraping}
-            className="auth-button flex items-center justify-center gap-2 px-6 py-3 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-            title={
-              scrapingNaukri
-                ? 'Scraping Naukri...'
-                : isAnyScraping
-                  ? 'Another scrape in progress'
-                  : 'Scrape Naukri jobs'
-            }
-          >
-            <Zap size={18} className={scrapingNaukri ? 'animate-spin' : ''} />
-            <span>{scrapingNaukri ? 'Scraping...' : 'Scrape Naukri'}</span>
-          </button>
+        <nav aria-label="Primary" className="hidden lg:flex items-center gap-1">
+          {NAV_LINKS.map(link => (
+            <NavLink key={link.to} to={link.to} className={navLinkClass}>
+              {link.label}
+            </NavLink>
+          ))}
+          {onScrape &&
+            SOURCES.map(source =>
+              scrapeButton(
+                source,
+                'ml-2 btn-secondary px-3 py-1.5 whitespace-nowrap',
+              ),
+            )}
         </nav>
 
-        {/* Mobile Menu Button */}
         <button
-          className="sm:hidden p-2 text-slate-400 hover:text-slate-100"
+          className="lg:hidden p-2.5 text-fade hover:text-ink"
           onClick={() => setShowMenu(!showMenu)}
           type="button"
           aria-label="Toggle menu"
+          aria-expanded={showMenu}
+          aria-controls="mobile-nav"
         >
-          {showMenu ? <X size={24} /> : <Menu size={24} />}
+          {showMenu ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
         </button>
       </div>
 
-      {/* Mobile Menu */}
       {showMenu && (
-        <div className="sm:hidden border-t border-slate-800 bg-slate-950">
-          <div className="px-4 py-4 space-y-3">
-            <button
-              onClick={() => handleScrape('linkedin')}
-              disabled={isAnyScraping}
-              className="w-full auth-button flex items-center justify-center gap-2 px-6 py-3 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-              type="button"
-            >
-              <Zap
-                size={18}
-                className={scrapingLinkedIn ? 'animate-spin' : ''}
-              />
-              <span>
-                {scrapingLinkedIn ? 'Scraping...' : 'Scrape LinkedIn'}
-              </span>
-            </button>
-            <button
-              onClick={() => handleScrape('naukri')}
-              disabled={isAnyScraping}
-              className="w-full auth-button flex items-center justify-center gap-2 px-6 py-3 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-              type="button"
-            >
-              <Zap size={18} className={scrapingNaukri ? 'animate-spin' : ''} />
-              <span>{scrapingNaukri ? 'Scraping...' : 'Scrape Naukri'}</span>
-            </button>
-            <Link
-              to="/jobs"
-              className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
-              onClick={() => setShowMenu(false)}
-            >
-              Browse Jobs
-            </Link>
-            <Link
-              to="/dashboard"
-              className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
-              onClick={() => setShowMenu(false)}
-            >
-              Dashboard
-            </Link>
-            <Link
-              to="/upload"
-              className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
-              onClick={() => setShowMenu(false)}
-            >
-              Resume
-            </Link>
-            <Link
-              to="/saved"
-              className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
-              onClick={() => setShowMenu(false)}
-            >
-              Saved
-            </Link>
-            <Link
-              to="/profile"
-              className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
-              onClick={() => setShowMenu(false)}
-            >
-              Profile
-            </Link>
-            <Link
-              to="/"
-              className="w-full px-6 py-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
-              onClick={() => setShowMenu(false)}
-            >
-              Back to Home
-            </Link>
-          </div>
+        <div id="mobile-nav" className="lg:hidden border-t border-line bg-sheet">
+          <nav aria-label="Mobile" className="px-4 py-4 space-y-2">
+            {onScrape &&
+              SOURCES.map(source => scrapeButton(source, 'btn-secondary w-full'))}
+            {[...NAV_LINKS, { to: '/', label: 'Home' }].map(link => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                onClick={() => setShowMenu(false)}
+                className={({ isActive }) =>
+                  `block px-4 py-2.5 rounded-md border border-line text-sm font-medium ${
+                    isActive ? 'bg-paper text-ink' : 'text-fade hover:text-ink'
+                  }`
+                }
+              >
+                {link.label}
+              </NavLink>
+            ))}
+          </nav>
         </div>
       )}
     </header>

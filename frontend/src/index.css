@@ -2,60 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-html,
-body,
-#root {
-  height: 100%;
-  width: 100%;
-}
-
 body {
-  @apply font-sans bg-slate-950 text-slate-100 antialiased;
+  @apply font-sans bg-desk text-ink antialiased;
   min-height: 100vh;
+}
+
+/* One visible focus treatment everywhere: ink outline, marker halo. */
+:focus-visible {
+  outline: 2px solid #17211B;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px #F2C230;
 }
 
 @layer components {
   .btn-primary {
-    @apply px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 bg-pine text-white text-sm font-semibold rounded-md transition-colors duration-150 hover:bg-pineldeep disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn-secondary {
-    @apply px-4 py-2 bg-gray-200 text-gray-800 rounded-lg font-medium hover:bg-gray-300 transition-colors duration-200;
-  }
-
-  .card {
-    @apply bg-slate-900 border border-slate-800 rounded-lg shadow-md hover:shadow-lg transition-shadow duration-300 p-4;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 bg-sheet text-ink text-sm font-semibold rounded-md border border-line transition-colors duration-150 hover:bg-paper disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .input-field {
-    @apply w-full px-4 py-2 bg-slate-800 border border-slate-700 text-slate-100 placeholder-slate-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200;
+    @apply w-full px-3 py-2 bg-sheet border border-line text-ink placeholder-fade rounded-md focus:outline-none focus:ring-2 focus:ring-pine focus:border-transparent transition-all duration-150;
   }
 
-  .auth-card {
-    @apply w-full max-w-lg rounded-lg border border-slate-800 bg-slate-900 p-8 shadow-md shadow-black/30;
+  /* Listing sheet: rows inside separate by hairlines, not shadows. */
+  .sheet {
+    @apply bg-sheet border border-line rounded-lg overflow-hidden;
   }
 
-  .auth-label {
-    @apply mb-2 block text-sm font-medium text-slate-300;
+  .banner {
+    @apply mb-6 flex items-center gap-3 rounded-lg border border-line border-l-4 bg-sheet px-4 py-3 text-ink animate-fade-in;
   }
+}
 
-  .auth-input {
-    @apply h-12 w-full rounded-lg border border-slate-800 bg-slate-950 px-4 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition duration-150;
-  }
+::-webkit-scrollbar {
+  width: 10px;
+}
 
-  .auth-button {
-    @apply flex h-12 w-full items-center justify-center rounded-lg bg-accent text-sm font-semibold text-white transition duration-150 hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50;
-  }
+::-webkit-scrollbar-track {
+  background: #EDEFEA;
+}
 
-  .auth-link {
-    @apply font-semibold text-accent transition hover:text-accent/80;
-  }
+::-webkit-scrollbar-thumb {
+  background: #B9C2BB;
+  border-radius: 5px;
+  border: 2px solid #EDEFEA;
 }
 
 @media (prefers-reduced-motion: reduce) {

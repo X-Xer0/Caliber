@@ -1,347 +1,143 @@
 import { Link } from 'react-router-dom';
-import {
-  Briefcase,
-  Search,
-  Filter,
-  Zap,
-  Database,
-  BarChart3,
-  Globe,
-  CheckCircle,
-} from 'lucide-react';
+import Header from '../components/Header';
+import { JobSheetHeader } from '../components/JobCard';
 
-function Homepage() {
+const SAMPLE_ROWS = [
+  {
+    score: 82,
+    title: 'Frontend Engineer',
+    company: 'Razorpay',
+    meta: 'Bengaluru · Hybrid · React, TypeScript, SQL',
+    salary: '₹12–18 LPA',
+    posted: '2d ago',
+    fresh: true,
+    source: 'LinkedIn',
+  },
+  {
+    score: 64,
+    title: 'Data Analyst',
+    company: 'Freshworks',
+    meta: 'Chennai · Remote · Python, SQL, Pandas',
+    salary: 'Not disclosed',
+    posted: '5d ago',
+    fresh: false,
+    source: 'Naukri',
+  },
+];
+
+const STEPS = [
+  ['Fetch', 'Caliber collects live postings from LinkedIn and Naukri.'],
+  ['Normalize', 'Skills, salary, role family, seniority, and location are extracted into one shape.'],
+  ['Rank', 'Upload a resume once; the Rust engine scores every job against your profile.'],
+  ['Apply', 'Shortlist with save, then apply on the original posting.'],
+];
+
+export default function Homepage() {
   return (
-    <div className="min-h-screen bg-slate-950">
-      {/* Navbar */}
-      <nav className="bg-slate-900 border-b border-slate-800 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center space-x-2">
-              <Briefcase className="h-8 w-8 text-accent" />
-              <span className="text-2xl font-bold text-slate-100">Caliber</span>
-            </div>
+    <div className="min-h-screen flex flex-col">
+      <Header />
 
-            {/* Local app actions (no sign-in) */}
-            <div className="flex items-center space-x-4">
-              <Link
-                to="/jobs"
-                className="px-4 py-2 text-slate-400 hover:text-slate-100 font-medium transition-colors"
-              >
-                Browse Jobs
-              </Link>
-
-              <Link
-                to="/dashboard"
-                className="px-6 py-2 bg-accent text-white rounded-lg hover:bg-accent/90 transition-colors font-medium shadow-md"
-              >
-                Dashboard
-              </Link>
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      {/* Hero Section */}
-      <section className="relative py-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center">
-            <h1 className="text-5xl md:text-6xl font-semibold text-slate-100 tracking-tight mb-6">
-              Your Dream Job,
-              <span className="text-accent"> Aggregated</span>
-            </h1>
-            <p className="text-xl md:text-2xl text-slate-400 mb-8 max-w-3xl mx-auto leading-relaxed">
-              Caliber automatically scrapes job listings from LinkedIn and
-              Naukri, bringing all opportunities into one powerful, searchable
-              dashboard.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-              <Link
-                to="/dashboard"
-                className="px-8 py-4 bg-accent text-white rounded-lg hover:bg-accent/90 transition-all font-semibold text-lg shadow-md"
-              >
-                Explore Jobs →
-              </Link>
-              <Link
-                to="/upload"
-                className="px-8 py-4 bg-slate-900 text-slate-300 border border-slate-800 rounded-lg hover:bg-slate-800 transition-all font-semibold text-lg shadow-md text-center"
-              >
-                Upload Resume ↑
-              </Link>
-            </div>
-
-            {/* Facts */}
-            <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl mx-auto">
-              <div className="bg-slate-900 border border-slate-800 p-6 rounded-lg shadow-md">
-                <div className="text-4xl font-bold text-accent mb-2">2</div>
-                <div className="text-slate-400 font-medium">Job sources</div>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 p-6 rounded-lg shadow-md">
-                <div className="text-4xl font-bold text-accent mb-2">100%</div>
-                <div className="text-slate-400 font-medium">
-                  Local — your data stays on this machine
-                </div>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 p-6 rounded-lg shadow-md">
-                <div className="text-4xl font-bold text-accent mb-2">Rust</div>
-                <div className="text-slate-400 font-medium">Ranking engine</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900 border-y border-slate-800">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-semibold text-slate-100 mb-4">
-              Powerful Features
-            </h2>
-            <p className="text-xl text-slate-400 max-w-2xl mx-auto">
-              Everything you need to streamline your job search in one place
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {/* Feature 1 */}
-            <div className="p-6 rounded-lg bg-slate-950 border border-slate-800 hover:shadow-md transition-shadow">
-              <div className="bg-accent w-12 h-12 rounded-lg flex items-center justify-center mb-4">
-                <Globe className="h-6 w-6 text-white" />
-              </div>
-              <h3 className="text-xl font-semibold text-slate-100 mb-2">
-                Multi-Source Scraping
-              </h3>
-              <p className="text-slate-400">
-                Automatically collect jobs from LinkedIn and Naukri in real-time
-              </p>
-            </div>
-
-            {/* Feature 2 */}
-            <div className="p-6 rounded-lg bg-slate-950 border border-slate-800 hover:shadow-md transition-shadow">
-              <div className="bg-accent w-12 h-12 rounded-lg flex items-center justify-center mb-4">
-                <Search className="h-6 w-6 text-white" />
-              </div>
-              <h3 className="text-xl font-semibold text-slate-100 mb-2">
-                Centralized Search
-              </h3>
-              <p className="text-slate-400">
-                Search across all platforms from a single, unified interface
-              </p>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="p-6 rounded-lg bg-slate-950 border border-slate-800 hover:shadow-md transition-shadow">
-              <div className="bg-accent w-12 h-12 rounded-lg flex items-center justify-center mb-4">
-                <Filter className="h-6 w-6 text-white" />
-              </div>
-              <h3 className="text-xl font-semibold text-slate-100 mb-2">
-                Smart Filters
-              </h3>
-              <p className="text-slate-400">
-                Filter by role, company, location, and source to find perfect
-                matches
-              </p>
-            </div>
-
-            {/* Feature 4 */}
-            <div className="p-6 rounded-lg bg-slate-950 border border-slate-800 hover:shadow-md transition-shadow">
-              <div className="bg-accent w-12 h-12 rounded-lg flex items-center justify-center mb-4">
-                <Zap className="h-6 w-6 text-white" />
-              </div>
-              <h3 className="text-xl font-semibold text-slate-100 mb-2">
-                Lightning Fast
-              </h3>
-              <p className="text-slate-400">
-                Modern UI with instant search and smooth interactions
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works Section */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-semibold text-slate-100 mb-4">
-              How It Works
-            </h2>
-            <p className="text-xl text-slate-400 max-w-2xl mx-auto">
-              Simple, automated, and efficient job aggregation
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            {/* Step 1 */}
-            <div className="relative">
-              <div className="bg-slate-900 border border-slate-800 p-8 rounded-lg shadow-md hover:shadow-lg transition-shadow">
-                <div className="bg-accent text-white w-12 h-12 rounded-full flex items-center justify-center text-xl font-bold mb-4 mx-auto">
-                  1
-                </div>
-                <Database className="h-10 w-10 text-accent mb-4 mx-auto" />
-                <h3 className="text-lg font-semibold text-slate-100 mb-2 text-center">
-                  Scrape Jobs
-                </h3>
-                <p className="text-slate-400 text-center text-sm">
-                  Automated scrapers collect live job postings from LinkedIn and
-                  Naukri
-                </p>
-              </div>
-            </div>
-
-            {/* Step 2 */}
-            <div className="relative">
-              <div className="bg-slate-900 border border-slate-800 p-8 rounded-lg shadow-md hover:shadow-lg transition-shadow">
-                <div className="bg-accent text-white w-12 h-12 rounded-full flex items-center justify-center text-xl font-bold mb-4 mx-auto">
-                  2
-                </div>
-                <BarChart3 className="h-10 w-10 text-accent mb-4 mx-auto" />
-                <h3 className="text-lg font-semibold text-slate-100 mb-2 text-center">
-                  Process Data
-                </h3>
-                <p className="text-slate-400 text-center text-sm">
-                  Clean, normalize, and store data in a structured database
-                </p>
-              </div>
-            </div>
-
-            {/* Step 3 */}
-            <div className="relative">
-              <div className="bg-slate-900 border border-slate-800 p-8 rounded-lg shadow-md hover:shadow-lg transition-shadow">
-                <div className="bg-accent text-white w-12 h-12 rounded-full flex items-center justify-center text-xl font-bold mb-4 mx-auto">
-                  3
-                </div>
-                <Briefcase className="h-10 w-10 text-accent mb-4 mx-auto" />
-                <h3 className="text-lg font-semibold text-slate-100 mb-2 text-center">
-                  Display Jobs
-                </h3>
-                <p className="text-slate-400 text-center text-sm">
-                  Present all opportunities in a beautiful, intuitive dashboard
-                </p>
-              </div>
-            </div>
-
-            {/* Step 4 */}
-            <div className="relative">
-              <div className="bg-slate-900 border border-slate-800 p-8 rounded-lg shadow-md hover:shadow-lg transition-shadow">
-                <div className="bg-accent text-white w-12 h-12 rounded-full flex items-center justify-center text-xl font-bold mb-4 mx-auto">
-                  4
-                </div>
-                <CheckCircle className="h-10 w-10 text-accent mb-4 mx-auto" />
-                <h3 className="text-lg font-semibold text-slate-100 mb-2 text-center">
-                  Find & Apply
-                </h3>
-                <p className="text-slate-400 text-center text-sm">
-                  Search, filter, and apply to roles that match your profile
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900 border-t border-slate-800">
-        <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-4xl font-semibold text-slate-100 mb-6">
-            Ready to Supercharge Your Job Search?
-          </h2>
-          <p className="text-xl text-slate-400 mb-8">
-            Join thousands of job seekers who trust Caliber to find their next
-            opportunity
+      <main id="main-content" className="flex-1 w-full max-w-[1200px] mx-auto px-4 py-10 sm:py-14">
+        <div className="max-w-2xl">
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-ink leading-tight">
+            Every job from LinkedIn and Naukri, on one sheet.
+          </h1>
+          <p className="text-lg text-fade mt-4 leading-relaxed">
+            Upload a resume and Caliber ranks the sheet against it, so the jobs
+            worth your time float to the top.
           </p>
-          <Link
-            to="/dashboard"
-            className="inline-block px-8 py-4 bg-accent text-white rounded-lg hover:bg-accent/90 transition-all font-semibold text-lg shadow-md"
-          >
-            Get Started Now →
-          </Link>
+          <div className="flex flex-wrap gap-3 mt-6">
+            <Link to="/jobs" className="btn-primary px-5 py-2.5 text-base">
+              Open jobs
+            </Link>
+            <Link to="/upload" className="btn-secondary px-5 py-2.5 text-base">
+              Upload resume
+            </Link>
+          </div>
+
+          <ul className="mt-8 space-y-2 text-[15px] text-ink">
+            <li className="flex items-center gap-2.5">
+              <span aria-hidden="true" className="w-2.5 h-2.5 bg-marker shrink-0" />
+              2 sources — LinkedIn and Naukri
+            </li>
+            <li className="flex items-center gap-2.5">
+              <span aria-hidden="true" className="w-2.5 h-2.5 bg-marker shrink-0" />
+              Stored on this machine — no account, nothing leaves localhost
+            </li>
+            <li className="flex items-center gap-2.5">
+              <span aria-hidden="true" className="w-2.5 h-2.5 bg-marker shrink-0" />
+              Ranked against your resume by a Rust engine
+            </li>
+          </ul>
         </div>
-      </section>
 
-      {/* Footer */}
-      <footer className="bg-slate-950 border-t border-slate-800 text-slate-400 py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
-            {/* About */}
-            <div>
-              <div className="flex items-center space-x-2 mb-4">
-                <Briefcase className="h-6 w-6 text-accent" />
-                <span className="text-xl font-bold text-slate-100">
-                  Caliber
-                </span>
+        <div className="sheet mt-12 max-w-3xl" aria-label="Preview of a job listing sheet">
+          <JobSheetHeader scored />
+          {SAMPLE_ROWS.map(row => (
+            <div
+              key={row.title}
+              className="grid grid-cols-[52px_minmax(0,1fr)] lg:grid-cols-[64px_minmax(0,1fr)_150px_90px_110px_100px] items-center gap-3 lg:gap-4 px-4 py-3 border-b border-line last:border-b-0"
+            >
+              <div>
+                <div className="text-[20px] leading-6 font-bold tabular-nums text-pine">{row.score}%</div>
+                <div className="h-[3px] mt-1 rounded bg-line">
+                  <div className="h-full rounded bg-marker" style={{ width: `${row.score}%` }} />
+                </div>
               </div>
-              <p className="text-slate-500 text-sm">
-                A modern full-stack job scraping application that aggregates
-                opportunities from multiple platforms into one searchable
-                dashboard.
-              </p>
+              <div className="min-w-0">
+                <p className="text-[17px] font-bold text-ink truncate">{row.title}</p>
+                <p className="text-sm font-semibold text-ink">{row.company}</p>
+                <p className="text-[13px] text-fade truncate">{row.meta}</p>
+              </div>
+              <span className={`hidden lg:block text-right tabular-nums ${row.salary === 'Not disclosed' ? 'text-sm text-fade' : 'text-[15px] font-bold text-ink'}`}>
+                {row.salary}
+              </span>
+              <span className="hidden lg:flex items-center gap-1.5 text-[13px] text-fade">
+                {row.fresh && <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-marker" />}
+                {row.posted}
+              </span>
+              <span className={`hidden lg:block text-sm font-semibold ${row.source === 'LinkedIn' ? 'text-li' : 'text-ink border-l-[3px] border-marker pl-2'}`}>
+                {row.source}
+              </span>
+              <span className="hidden lg:block text-right text-[13px] text-fade">Match</span>
             </div>
+          ))}
+        </div>
 
-            {/* Tech Stack */}
-            <div>
-              <h3 className="text-slate-100 font-semibold mb-4">Tech Stack</h3>
-              <ul className="space-y-2 text-sm text-slate-500">
-                <li>React + Vite</li>
-                <li>Node.js + Express</li>
-                <li>MongoDB</li>
-                <li>Python + Selenium</li>
-                <li>Tailwind CSS</li>
-              </ul>
-            </div>
+        <section aria-labelledby="how-it-works" className="mt-16 max-w-3xl">
+          <h2 id="how-it-works" className="text-2xl font-bold text-ink mb-5">
+            How it works
+          </h2>
+          <ol className="space-y-4">
+            {STEPS.map(([title, body], i) => (
+              <li key={title} className="flex gap-4">
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 w-8 h-8 rounded bg-pine text-white font-bold tabular-nums flex items-center justify-center"
+                >
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="font-bold text-ink">{title}</h3>
+                  <p className="text-fade leading-relaxed">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </main>
 
-            {/* Links */}
-            <div>
-              <h3 className="text-slate-100 font-semibold mb-4">Quick Links</h3>
-              <ul className="space-y-2 text-sm">
-                <li>
-                  <Link
-                    to="/jobs"
-                    className="text-slate-500 hover:text-slate-100 transition-colors"
-                  >
-                    Browse jobs
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/dashboard"
-                    className="text-slate-500 hover:text-slate-100 transition-colors"
-                  >
-                    Dashboard
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/upload"
-                    className="text-slate-500 hover:text-slate-100 transition-colors"
-                  >
-                    Upload resume
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/saved"
-                    className="text-slate-500 hover:text-slate-100 transition-colors"
-                  >
-                    Saved jobs
-                  </Link>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Bottom */}
-          <div className="border-t border-slate-800 pt-8 text-center">
-            <p className="text-slate-500 text-sm">
-              © 2026 Caliber. All rights reserved.
-            </p>
-          </div>
+      <footer className="border-t border-line py-8">
+        <div className="max-w-[1200px] mx-auto px-4 flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between text-sm text-fade">
+          <p>&copy; {new Date().getFullYear()} Caliber. All rights reserved.</p>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2">
+            <Link to="/jobs" className="hover:text-ink">Browse jobs</Link>
+            <Link to="/dashboard" className="hover:text-ink">Dashboard</Link>
+            <Link to="/upload" className="hover:text-ink">Upload resume</Link>
+            <Link to="/saved" className="hover:text-ink">Saved jobs</Link>
+          </nav>
         </div>
       </footer>
     </div>
   );
 }
-
-export default Homepage;

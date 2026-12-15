@@ -1,16 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { ArrowLeft, Bookmark, Check, Copy } from 'lucide-react';
 import Header from '../components/Header';
 import { formatSalary } from '../lib/format';
 import { safeJobUrl } from '../lib/jobUrl';
-import '../App.css';
+import { postInteraction } from '../lib/interactions';
+import { scrapeJobs } from '../lib/scrape';
 
 export default function JobDetail() {
   const { id } = useParams();
+  const location = useLocation();
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const viewedRef = useRef(false);
+  const copyTimerRef = useRef(null);
 
   useEffect(() => {
     const load = async () => {
@@ -29,6 +36,10 @@ export default function JobDetail() {
             isSaved: savedIds.has(loaded._id),
             isApplied: appliedIds.has(loaded._id),
           });
+          if (!viewedRef.current) {
+            viewedRef.current = true;
+            postInteraction(loaded._id, 'viewed', true).catch(() => {});
+          }
         } else {
           setError('Job not found.');
         }
@@ -42,145 +53,194 @@ export default function JobDetail() {
     load();
   }, [id]);
 
-  const postInteraction = async (type, active) => {
-    await axios.post('/api/profile/interactions', {
-      jobId: job._id,
-      type,
-      active,
-    });
-  };
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const handleToggleSave = async () => {
     const nextActive = !job.isSaved;
+    setSaving(true);
     try {
-      await postInteraction('saved', nextActive);
+      await postInteraction(job._id, 'saved', nextActive);
       setJob(current => ({ ...current, isSaved: nextActive }));
     } catch (err) {
       console.error('Save interaction error:', err);
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleApply = async () => {
     if (job.isApplied) return;
     try {
-      await postInteraction('applied', true);
+      await postInteraction(job._id, 'applied', true);
       setJob(current => ({ ...current, isApplied: true }));
     } catch (err) {
       console.error('Apply interaction error:', err);
     }
   };
 
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(applyUrl);
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
   const handleScrape = async source => {
     try {
-      await axios.post(`/api/scrape/${source}`, {
-        keyword: 'developer',
-        location: 'India',
-      });
+      await scrapeJobs(source);
     } catch (err) {
       console.error('Scrape failed:', err);
     }
   };
 
   const applyUrl = job ? safeJobUrl(job.jobUrl) : '';
+  const backTo = location.state?.from || '/jobs';
+  const factLabel = 'text-[13px] font-semibold text-fade';
+  const factValue = 'text-ink mt-0.5';
 
   return (
-    <div className="min-h-screen bg-slate-950">
+    <div className="min-h-screen">
       <Header onScrape={handleScrape} />
-      <main className="max-w-4xl mx-auto px-4 py-8">
-        <Link to="/jobs" className="text-accent hover:underline text-sm">
-          ← Back to jobs
+      <main id="main-content" className="max-w-[1200px] mx-auto px-4 py-8">
+        <Link to={backTo} className="inline-flex items-center gap-1.5 text-pine font-medium text-sm hover:underline">
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back to jobs
         </Link>
 
         {loading ? (
-          <p className="text-slate-400 mt-6">Loading job…</p>
+          <p role="status" className="text-fade mt-6">Loading job…</p>
         ) : error || !job ? (
-          <p className="text-red-300 mt-6">{error || 'Job not found.'}</p>
+          <p role="alert" className="text-danger mt-6">{error || 'Job not found.'}</p>
         ) : (
-          <article className="mt-6 bg-slate-900 border border-slate-800 rounded-lg p-6">
-            <h1 className="text-3xl font-bold text-slate-100">{job.title}</h1>
-            <p className="text-slate-300 font-semibold mt-1">{job.company}</p>
+          <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
+            <article className="min-w-0">
+              <h1 className="text-3xl font-bold text-ink leading-tight">{job.title}</h1>
+              <p className="text-lg font-semibold text-ink mt-1">{job.company}</p>
+              <p className="text-fade mt-1">
+                {[job.location, job.employmentType?.replace('_', ' ')]
+                  .filter(Boolean)
+                  .join(' · ') || 'Location not specified'}
+              </p>
 
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6 text-sm">
-              <div>
-                <dt className="text-slate-500">Location</dt>
-                <dd className="text-slate-200">{job.location || 'Not specified'}</dd>
-              </div>
-              <div>
-                <dt className="text-slate-500">Salary</dt>
-                <dd className="text-slate-200">{formatSalary(job)}</dd>
-              </div>
-              <div>
-                <dt className="text-slate-500">Source</dt>
-                <dd className="text-slate-200">{job.source || 'Unknown'}</dd>
-              </div>
-              <div>
-                <dt className="text-slate-500">Posted</dt>
-                <dd className="text-slate-200">
-                  {job.timePosted || (job.postedAt ? new Date(job.postedAt).toLocaleDateString() : 'Unknown')}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-slate-500">Role family</dt>
-                <dd className="text-slate-200">{job.roleFamily || 'Unknown'}</dd>
-              </div>
-              <div>
-                <dt className="text-slate-500">Seniority / type</dt>
-                <dd className="text-slate-200">
-                  {job.seniority || 'unknown'} · {job.employmentType || 'unknown'} · {job.remoteType || 'unknown'}
-                </dd>
-              </div>
-            </dl>
-
-            {(job.skills || []).length > 0 && (
-              <div className="mt-6">
-                <h2 className="text-sm font-semibold text-slate-300 mb-2">Skills</h2>
-                <div className="flex flex-wrap gap-2">
-                  {job.skills.map(skill => (
-                    <span
-                      key={skill}
-                      className="px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-200 text-sm"
-                    >
-                      {skill}
-                    </span>
-                  ))}
+              <dl className="sheet mt-6 px-5 py-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div>
+                  <dt className={factLabel}>Salary</dt>
+                  <dd className={`${factValue} font-semibold tabular-nums`}>{formatSalary(job)}</dd>
                 </div>
-              </div>
-            )}
+                <div>
+                  <dt className={factLabel}>Source</dt>
+                  <dd className={factValue}>{job.source || 'Unknown'}</dd>
+                </div>
+                <div>
+                  <dt className={factLabel}>Posted</dt>
+                  <dd className={factValue}>
+                    {job.timePosted || (job.postedAt ? new Date(job.postedAt).toLocaleDateString() : 'Unknown')}
+                  </dd>
+                </div>
+                <div>
+                  <dt className={factLabel}>Role family</dt>
+                  <dd className={factValue}>{job.roleFamily || 'Unknown'}</dd>
+                </div>
+                <div>
+                  <dt className={factLabel}>Seniority</dt>
+                  <dd className={factValue}>{job.seniority || 'unknown'}</dd>
+                </div>
+                <div>
+                  <dt className={factLabel}>Applicants</dt>
+                  <dd className={`${factValue} tabular-nums`}>
+                    {job.numApplicants ?? 'Not shown'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className={factLabel}>Experience</dt>
+                  <dd className={factValue}>{job.experienceRequired || 'Not specified'}</dd>
+                </div>
+                <div>
+                  <dt className={factLabel}>Location</dt>
+                  <dd className={factValue}>{job.location || 'Not specified'}</dd>
+                </div>
+              </dl>
 
-            {job.description && (
-              <div className="mt-6">
-                <h2 className="text-sm font-semibold text-slate-300 mb-2">Description</h2>
-                <p className="text-slate-300 whitespace-pre-wrap leading-relaxed">
-                  {job.description}
-                </p>
-              </div>
-            )}
+              {(job.skills || []).length > 0 && (
+                <div className="mt-8">
+                  <h2 className="text-[17px] font-bold text-ink mb-3">Skills</h2>
+                  <div className="flex flex-wrap gap-2">
+                    {job.skills.map(skill => (
+                      <span
+                        key={skill}
+                        className="px-3 py-1 rounded bg-sheet border border-line text-ink text-sm"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-            <div className="flex flex-wrap gap-3 mt-8">
-              <button
-                type="button"
-                onClick={handleToggleSave}
-                className="px-6 py-3 bg-slate-950 border border-slate-700 text-slate-200 rounded-lg hover:bg-slate-800 transition-colors"
-              >
-                {job.isSaved ? 'Saved ✓' : 'Save job'}
-              </button>
+              {job.description && (
+                <div className="mt-8">
+                  <h2 className="text-[17px] font-bold text-ink mb-3">Description</h2>
+                  <p className="text-ink/90 whitespace-pre-wrap leading-relaxed max-w-[68ch]">
+                    {job.description}
+                  </p>
+                </div>
+              )}
+            </article>
+
+            <aside aria-label="Job actions" className="sheet p-5 lg:sticky lg:top-20">
+              <p className="text-[13px] font-semibold text-fade">Salary</p>
+              <p className="text-xl font-bold tabular-nums text-ink mb-4">{formatSalary(job)}</p>
               {applyUrl ? (
                 <a
                   href={applyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={handleApply}
-                  className="auth-button px-6 py-3"
+                  className="btn-primary w-full py-2.5 mb-2"
                 >
-                  {job.isApplied ? 'Applied — view posting' : 'Apply now'}
+                  {job.isApplied ? (
+                    <>
+                      <Check size={16} aria-hidden="true" /> Applied — view posting
+                    </>
+                  ) : (
+                    'Apply now'
+                  )}
                 </a>
               ) : (
-                <span className="px-6 py-3 bg-slate-800 border border-slate-700 text-slate-500 rounded-lg">
+                <span className="btn-secondary w-full py-2.5 mb-2 opacity-60 cursor-not-allowed">
                   Link unavailable
                 </span>
               )}
-            </div>
-          </article>
+              <button
+                type="button"
+                onClick={handleToggleSave}
+                disabled={saving}
+                className="btn-secondary w-full py-2.5 mb-2"
+              >
+                <Bookmark
+                  size={16}
+                  aria-hidden="true"
+                  className={job.isSaved ? 'text-pine' : ''}
+                  fill={job.isSaved ? 'currentColor' : 'none'}
+                />
+                {saving ? 'Saving…' : job.isSaved ? 'Saved' : 'Save job'}
+              </button>
+              {applyUrl && (
+                <button type="button" onClick={handleCopyLink} className="btn-secondary w-full py-2.5">
+                  {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                  {copied ? 'Copied' : 'Copy link'}
+                </button>
+              )}
+            </aside>
+          </div>
         )}
       </main>
     </div>

@@ -5,19 +5,21 @@ import {
   Upload,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
+  FileText,
   Brain,
 } from 'lucide-react';
-import JobCard from '../components/JobCard';
+import Header from '../components/Header';
+import JobCard, { JobSheetHeader } from '../components/JobCard';
+import { postInteraction } from '../lib/interactions';
 
 export default function PDFUploader() {
   const [file, setFile] = useState(null);
   const [status, setStatus] = useState({ type: 'idle', message: '' });
   const [result, setResult] = useState(null);
+  const [dragging, setDragging] = useState(false);
   const viewedJobIdsRef = useRef(new Set());
 
-  const onFileChange = event => {
-    const selected = event.target.files[0];
+  const pickFile = selected => {
     setResult(null);
 
     if (selected && selected.type === 'application/pdf') {
@@ -30,6 +32,16 @@ export default function PDFUploader() {
     setStatus({ type: 'error', message: 'Please select a valid PDF file.' });
   };
 
+  const onFileChange = event => {
+    pickFile(event.target.files[0]);
+  };
+
+  const onDrop = event => {
+    event.preventDefault();
+    setDragging(false);
+    pickFile(event.dataTransfer.files?.[0]);
+  };
+
   const uploadFile = async () => {
     if (!file) return;
 
@@ -37,7 +49,7 @@ export default function PDFUploader() {
     formData.append('pdfFile', file);
 
     try {
-      setStatus({ type: 'loading', message: 'Analyzing resume...' });
+      setStatus({ type: 'loading', message: 'Analyzing resume…' });
       const response = await axios.post('/api/upload', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
@@ -77,11 +89,7 @@ export default function PDFUploader() {
   const handleToggleSave = async job => {
     const nextActive = !job.isSaved;
     try {
-      await axios.post('/api/profile/interactions', {
-        jobId: job._id,
-        type: 'saved',
-        active: nextActive,
-      });
+      await postInteraction(job._id, 'saved', nextActive);
       syncRecommendationJob(job._id, { isSaved: nextActive });
     } catch (err) {
       console.error('Save interaction error:', err);
@@ -92,11 +100,7 @@ export default function PDFUploader() {
   const handleApply = async job => {
     if (job.isApplied) return;
     try {
-      await axios.post('/api/profile/interactions', {
-        jobId: job._id,
-        type: 'applied',
-        active: true,
-      });
+      await postInteraction(job._id, 'applied', true);
       syncRecommendationJob(job._id, { isApplied: true });
     } catch (err) {
       console.error('Apply interaction error:', err);
@@ -107,11 +111,7 @@ export default function PDFUploader() {
     if (!job?._id || viewedJobIdsRef.current.has(job._id)) return;
     viewedJobIdsRef.current.add(job._id);
     try {
-      await axios.post('/api/profile/interactions', {
-        jobId: job._id,
-        type: 'viewed',
-        active: true,
-      });
+      await postInteraction(job._id, 'viewed', true);
     } catch (err) {
       console.error('View interaction error:', err);
     }
@@ -121,37 +121,48 @@ export default function PDFUploader() {
   const parsedResume = result?.parsedResume;
   const recommendations = result?.recommendations || [];
 
+  const sectionLabel = 'text-[13px] font-semibold text-ink mb-2';
+
   return (
-    <div className="min-h-screen bg-slate-950">
-      <div className="max-w-6xl mx-auto px-4 py-10 space-y-8">
-        <div className="max-w-2xl space-y-3">
-          <h1 className="text-3xl font-semibold text-slate-100">
-            Resume Intelligence
+    <div className="min-h-screen">
+      <Header />
+      <main id="main-content" className="max-w-[1200px] mx-auto px-4 py-8 space-y-8">
+        <div className="max-w-2xl space-y-2">
+          <h1 className="text-[28px] leading-8 font-bold text-ink">
+            Resume intelligence
           </h1>
-          <p className="text-slate-400">
+          <p className="text-fade">
             Upload a PDF resume and Caliber will infer skills, likely role
             families, seniority, and recommended jobs from the current feed.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-[380px,1fr] gap-8">
+        <div className="grid grid-cols-1 xl:grid-cols-[380px,minmax(0,1fr)] gap-6 items-start">
           <div className="space-y-6">
-            <div className="space-y-6 p-8 bg-slate-900 border border-slate-800 rounded-lg shadow-md">
+            <div className="sheet p-6 space-y-6">
               <div className="space-y-2">
-                <h2 className="text-xl font-semibold text-slate-100">
-                  Upload Resume
+                <h2 className="text-xl font-semibold text-ink">
+                  Upload resume
                 </h2>
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-fade">
                   PDF only. Your extracted profile is stored in your local
                   profile and used to rank jobs for future sessions.
                 </p>
               </div>
 
               <div
-                className={`relative group border-2 border-dashed rounded-lg p-10 transition-colors flex flex-col items-center justify-center gap-4 focus-within:ring-2 focus-within:ring-accent ${
-                  file
-                    ? 'border-accent bg-accent/5'
-                    : 'border-slate-800 hover:border-slate-700'
+                onDragOver={event => {
+                  event.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={onDrop}
+                className={`relative group border-2 border-dashed rounded-lg p-10 transition-colors flex flex-col items-center justify-center gap-4 focus-within:ring-2 focus-within:ring-pine ${
+                  dragging
+                    ? 'border-pine bg-paper'
+                    : file
+                      ? 'border-pine bg-paper'
+                      : 'border-line hover:border-pine'
                 }`}
               >
                 <input
@@ -162,70 +173,70 @@ export default function PDFUploader() {
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
 
-                <div className="p-4 bg-slate-950 rounded-full border border-slate-800 group-hover:border-accent transition-colors">
+                <div className="p-4 bg-sheet rounded-full border border-line group-hover:border-pine transition-colors">
                   <Upload
-                    className={`w-6 h-6 ${file ? 'text-accent' : 'text-slate-500'}`}
+                    aria-hidden="true"
+                    className={`w-6 h-6 ${file ? 'text-pine' : 'text-fade'}`}
                   />
                 </div>
 
                 <div className="text-center">
-                  <p className="text-slate-100 font-medium">
+                  <p className="text-ink font-medium">
                     {file ? file.name : 'Click to upload or drag and drop'}
                   </p>
-                  <p className="text-xs text-slate-500 uppercase tracking-wider mt-1">
-                    PDF Files only
+                  <p className="text-xs text-fade mt-1">
+                    PDF files only
                   </p>
                 </div>
               </div>
 
               <button
+                type="button"
                 onClick={uploadFile}
                 disabled={!file || status.type === 'loading'}
-                className="w-full py-3 px-4 bg-accent text-white rounded-lg font-semibold hover:bg-accent/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
+                className="btn-primary w-full py-2.5"
               >
                 {status.type === 'loading'
-                  ? 'Processing...'
-                  : 'Run Recommendation Engine'}
+                  ? 'Processing…'
+                  : 'Run recommendation engine'}
               </button>
 
               {status.message && (
                 <div
-                  className={`flex items-center gap-2 text-sm font-medium p-3 rounded-md bg-slate-950 border border-slate-800 ${
-                    status.type === 'error'
-                      ? 'text-rose-500'
-                      : status.type === 'success'
-                        ? 'text-emerald-500'
-                        : 'text-slate-400'
+                  role="status"
+                  aria-live="polite"
+                  className={`banner mb-0 ${
+                    status.type === 'error' ? 'border-l-danger' : 'border-l-pine'
                   }`}
                 >
                   {status.type === 'error' ? (
-                    <AlertCircle size={16} />
+                    <AlertCircle size={16} aria-hidden="true" className="text-danger shrink-0" />
+                  ) : status.type === 'success' ? (
+                    <CheckCircle2 size={16} aria-hidden="true" className="text-pine shrink-0" />
                   ) : (
-                    <CheckCircle2 size={16} />
+                    <FileText size={16} aria-hidden="true" className="text-fade shrink-0" />
                   )}
-                  {status.message}
+                  <span className="text-sm">{status.message}</span>
                 </div>
               )}
             </div>
 
             {profile && (
-              <div className="p-6 bg-slate-900 border border-slate-800 rounded-lg shadow-md space-y-5">
+              <div className="sheet p-6 space-y-5">
                 <div className="flex items-center gap-3">
-                  <Brain className="text-accent" size={20} />
-                  <h3 className="text-lg font-semibold text-slate-100">
-                    Extracted Profile
+                  <Brain className="text-pine" size={20} aria-hidden="true" />
+                  <h3 className="text-lg font-semibold text-ink">
+                    Extracted profile
                   </h3>
                 </div>
 
                 <div>
-                  <p className="text-xs uppercase tracking-wider text-slate-500 mb-2">
-                    Suggested Roles
-                  </p>
+                  <p className={sectionLabel}>Suggested roles</p>
                   <div className="flex flex-wrap gap-2">
                     {(profile.preferredRoles || []).map(role => (
                       <span
                         key={role}
-                        className="inline-flex px-3 py-1 rounded-full text-sm bg-slate-950 border border-slate-800 text-slate-200"
+                        className="inline-flex px-3 py-1 rounded text-sm bg-paper border border-line text-ink"
                       >
                         {role}
                       </span>
@@ -234,14 +245,12 @@ export default function PDFUploader() {
                 </div>
 
                 <div>
-                  <p className="text-xs uppercase tracking-wider text-slate-500 mb-2">
-                    Skills
-                  </p>
+                  <p className={sectionLabel}>Skills</p>
                   <div className="flex flex-wrap gap-2">
                     {(profile.skills || []).map(skill => (
                       <span
                         key={skill}
-                        className="inline-flex px-3 py-1 rounded-full text-sm bg-accent/10 border border-accent/20 text-accent"
+                        className="inline-flex px-3 py-1 rounded text-sm bg-paper border border-line text-ink"
                       >
                         {skill}
                       </span>
@@ -250,19 +259,19 @@ export default function PDFUploader() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 bg-slate-950 border border-slate-800 rounded-lg">
-                    <p className="text-xs uppercase tracking-wider text-slate-500 mb-1">
+                  <div className="p-4 bg-paper border border-line rounded-lg">
+                    <p className="text-[13px] font-semibold text-fade mb-1">
                       Seniority
                     </p>
-                    <p className="text-slate-100 font-medium capitalize">
+                    <p className="text-ink font-medium capitalize">
                       {profile.seniority || 'unknown'}
                     </p>
                   </div>
-                  <div className="p-4 bg-slate-950 border border-slate-800 rounded-lg">
-                    <p className="text-xs uppercase tracking-wider text-slate-500 mb-1">
+                  <div className="p-4 bg-paper border border-line rounded-lg">
+                    <p className="text-[13px] font-semibold text-fade mb-1">
                       Completion
                     </p>
-                    <p className="text-slate-100 font-medium">
+                    <p className="text-ink font-medium tabular-nums">
                       {profile.profileCompletion || 0}%
                     </p>
                   </div>
@@ -270,19 +279,24 @@ export default function PDFUploader() {
 
                 {parsedResume?.inferred_roles?.length > 0 && (
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-slate-500 mb-2">
-                      Role Confidence
-                    </p>
-                    <div className="space-y-2">
+                    <p className={sectionLabel}>Role confidence</p>
+                    <div className="space-y-3">
                       {parsedResume.inferred_roles.map(role => (
                         <div key={role.role}>
-                          <div className="flex justify-between text-sm text-slate-300 mb-1">
+                          <div className="flex justify-between text-sm text-ink mb-1">
                             <span>{role.role}</span>
-                            <span>{Math.round(role.confidence * 100)}%</span>
+                            <span className="tabular-nums">{Math.round(role.confidence * 100)}%</span>
                           </div>
-                          <div className="h-2 bg-slate-950 rounded-full overflow-hidden">
+                          <div
+                            role="progressbar"
+                            aria-label={`${role.role} confidence`}
+                            aria-valuenow={Math.round(role.confidence * 100)}
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            className="h-2 bg-line rounded-full overflow-hidden"
+                          >
                             <div
-                              className="h-full bg-accent rounded-full"
+                              className="h-full bg-pine rounded-full"
                               style={{ width: `${Math.round(role.confidence * 100)}%` }}
                             />
                           </div>
@@ -295,22 +309,20 @@ export default function PDFUploader() {
             )}
           </div>
 
-          <div className="space-y-6">
-            <div className="p-6 bg-slate-900 border border-slate-800 rounded-lg shadow-md">
+          <div className="space-y-6 min-w-0">
+            <div className="sheet px-6 py-4">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-semibold text-slate-100">
-                    Recommended Jobs
+                  <h2 className="text-xl font-semibold text-ink">
+                    Recommended jobs
                   </h2>
-                  <p className="text-sm text-slate-400 mt-1">
-                    Ranked results from the prototype recommendation engine,
-                    using your extracted profile plus normalized jobs in the
-                    current database.
+                  <p className="text-sm text-fade mt-1">
+                    Ranked results using your extracted profile plus normalized
+                    jobs in the current database.
                   </p>
                 </div>
                 {recommendations.length > 0 && (
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-accent/10 border border-accent/20 rounded-full text-accent text-sm font-medium">
-                    <Sparkles size={14} />
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-paper border border-line rounded-md text-pine text-sm font-medium shrink-0 tabular-nums">
                     {recommendations.length} matches
                   </div>
                 )}
@@ -318,29 +330,27 @@ export default function PDFUploader() {
             </div>
 
             {!result && (
-              <div className="border border-dashed border-slate-800 rounded-lg p-10 text-center text-slate-400">
+              <div className="border border-dashed border-line rounded-lg p-10 text-center text-fade bg-sheet">
                 Upload a resume to generate your first personalized feed.
               </div>
             )}
 
             {result && recommendations.length === 0 && (
-              <div className="border border-dashed border-slate-800 rounded-lg p-10 text-center text-slate-400">
+              <div className="border border-dashed border-line rounded-lg p-10 text-center text-fade bg-sheet">
                 Your profile is ready, but there are not enough matching jobs in
-                the current dataset yet. Scrape more jobs from the dashboard and
+                the current dataset yet. Fetch more jobs from the dashboard and
                 try again.
                 <div className="mt-4">
-                  <Link
-                    to="/dashboard"
-                    className="inline-flex items-center px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent/90 transition-colors"
-                  >
-                    Go to Dashboard
+                  <Link to="/dashboard" className="btn-primary">
+                    Go to dashboard
                   </Link>
                 </div>
               </div>
             )}
 
             {recommendations.length > 0 && (
-              <div className="grid grid-cols-1 gap-4">
+              <div className="sheet">
+                <JobSheetHeader scored />
                 {recommendations.map(item => (
                   <JobCard
                     key={item.job._id}
@@ -355,7 +365,7 @@ export default function PDFUploader() {
             )}
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

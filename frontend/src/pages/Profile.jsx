@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
-import '../App.css';
+import { scrapeJobs } from '../lib/scrape';
 
 const SENIORITIES = ['unknown', 'internship', 'entry', 'junior', 'mid', 'senior'];
 const REMOTE_OPTIONS = ['remote', 'hybrid', 'onsite'];
@@ -16,6 +16,8 @@ const splitList = text =>
 
 export default function Profile() {
   const [profile, setProfile] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState({ type: 'idle', message: '' });
@@ -28,29 +30,35 @@ export default function Profile() {
     seniority: 'unknown',
   });
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const response = await axios.get('/api/profile/');
-        if (response.data.success) {
-          const data = response.data.data.profile;
-          setProfile(data);
-          setForm({
-            skills: (data.skills || []).join(', '),
-            preferredRoles: (data.preferredRoles || []).join(', '),
-            preferredLocations: (data.preferredLocations || []).join(', '),
-            remotePreferences: data.remotePreferences || [],
-            employmentTypes: data.employmentTypes || [],
-            seniority: data.seniority || 'unknown',
-          });
-        }
-      } catch (err) {
-        console.error('Failed to load profile:', err);
-        setStatus({ type: 'error', message: 'Failed to load your profile.' });
-      } finally {
-        setLoading(false);
+  const load = async () => {
+    setLoading(true);
+    setLoadFailed(false);
+    try {
+      const response = await axios.get('/api/profile/');
+      if (response.data.success) {
+        const data = response.data.data.profile;
+        setProfile(data);
+        setLoaded(true);
+        setForm({
+          skills: (data.skills || []).join(', '),
+          preferredRoles: (data.preferredRoles || []).join(', '),
+          preferredLocations: (data.preferredLocations || []).join(', '),
+          remotePreferences: data.remotePreferences || [],
+          employmentTypes: data.employmentTypes || [],
+          seniority: data.seniority || 'unknown',
+        });
+      } else {
+        setLoadFailed(true);
       }
-    };
+    } catch (err) {
+      console.error('Failed to load profile:', err);
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     load();
   }, []);
 
@@ -71,7 +79,7 @@ export default function Profile() {
       const response = await axios.put('/api/profile/preferences', {
         skills: splitList(form.skills),
         preferredRoles: splitList(form.preferredRoles),
-        preferredRoleFamilies: [],
+        preferredRoleFamilies: profile?.preferredRoleFamilies || [],
         preferredLocations: splitList(form.preferredLocations),
         remotePreferences: form.remotePreferences,
         employmentTypes: form.employmentTypes,
@@ -94,47 +102,61 @@ export default function Profile() {
 
   const handleScrape = async source => {
     try {
-      await axios.post(`/api/scrape/${source}`, {
-        keyword: 'developer',
-        location: 'India',
-      });
+      await scrapeJobs(source);
     } catch (err) {
       console.error('Scrape failed:', err);
     }
   };
 
-  const inputClass =
-    'w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent';
-  const labelClass = 'block text-sm font-semibold text-slate-300 mb-2';
+  const inputClass = 'input-field';
+  const labelClass = 'block text-[13px] font-semibold text-ink mb-1.5';
 
   return (
-    <div className="min-h-screen bg-slate-950">
+    <div className="min-h-screen">
       <Header onScrape={handleScrape} />
-      <main className="max-w-3xl mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold text-slate-100 mb-2">Your profile</h1>
-        <p className="text-slate-400 mb-6">
+      <main id="main-content" className="max-w-3xl mx-auto px-4 py-8">
+        <h1 className="text-[28px] leading-8 font-bold text-ink mb-2">Your profile</h1>
+        <p className="text-fade mb-6">
           Edit the preferences used to rank jobs. Resume upload sets the
-          starting values on the <Link to="/upload" className="text-accent hover:underline">upload page</Link>.
+          starting values on the <Link to="/upload" className="text-pine font-medium hover:underline">upload page</Link>.
         </p>
 
         {loading ? (
-          <p className="text-slate-400">Loading your profile…</p>
+          <p role="status" className="text-fade">Loading your profile…</p>
+        ) : loadFailed || !loaded ? (
+          <div className="sheet p-8 text-center">
+            <p className="text-ink mb-1">Couldn’t load your profile.</p>
+            <p className="text-sm text-fade mb-4">
+              Nothing was changed. The form stays hidden until your saved
+              preferences load, so a failed request can’t overwrite them.
+            </p>
+            <button type="button" onClick={load} className="btn-secondary">
+              Retry
+            </button>
+          </div>
         ) : (
-          <form onSubmit={handleSave} className="space-y-6">
+          <form onSubmit={handleSave} className="sheet p-6 space-y-6">
             {profile && (
               <div>
-                <div className="flex justify-between text-sm text-slate-400 mb-1">
+                <div className="flex justify-between text-sm text-fade mb-1">
                   <span>Profile completion</span>
-                  <span>{profile.profileCompletion ?? 0}%</span>
+                  <span className="tabular-nums">{profile.profileCompletion ?? 0}%</span>
                 </div>
-                <div className="h-2 rounded-full bg-slate-800">
+                <div
+                  role="progressbar"
+                  aria-label="Profile completion"
+                  aria-valuenow={profile.profileCompletion ?? 0}
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  className="h-2 rounded-full bg-line"
+                >
                   <div
-                    className="h-2 rounded-full bg-accent"
+                    className="h-2 rounded-full bg-pine"
                     style={{ width: `${profile.profileCompletion ?? 0}%` }}
                   />
                 </div>
                 {(profile.inferredRoles || []).length > 0 && (
-                  <p className="text-sm text-slate-500 mt-2">
+                  <p className="text-sm text-fade mt-2">
                     Inferred from resume:{' '}
                     {profile.inferredRoles
                       .map(role => `${role.role} (${Math.round((role.confidence || 0) * 100)}%)`)
@@ -198,7 +220,7 @@ export default function Profile() {
               <legend className={labelClass}>Remote preferences</legend>
               <div className="flex gap-4">
                 {REMOTE_OPTIONS.map(option => (
-                  <label key={option} className="flex items-center gap-2 text-slate-300">
+                  <label key={option} className="flex items-center gap-2 text-ink">
                     <input
                       type="checkbox"
                       checked={form.remotePreferences.includes(option)}
@@ -214,7 +236,7 @@ export default function Profile() {
               <legend className={labelClass}>Employment types</legend>
               <div className="flex flex-wrap gap-4">
                 {EMPLOYMENT_OPTIONS.map(option => (
-                  <label key={option} className="flex items-center gap-2 text-slate-300">
+                  <label key={option} className="flex items-center gap-2 text-ink">
                     <input
                       type="checkbox"
                       checked={form.employmentTypes.includes(option)}
@@ -227,7 +249,11 @@ export default function Profile() {
             </fieldset>
 
             {status.message && (
-              <p className={status.type === 'error' ? 'text-red-300' : 'text-emerald-300'}>
+              <p
+                role="status"
+                aria-live="polite"
+                className={status.type === 'error' ? 'text-danger' : 'text-pine font-medium'}
+              >
                 {status.message}
               </p>
             )}
@@ -235,7 +261,7 @@ export default function Profile() {
             <button
               type="submit"
               disabled={saving}
-              className="auth-button px-6 py-3 disabled:opacity-50"
+              className="btn-primary px-5 py-2.5"
             >
               {saving ? 'Saving…' : 'Save preferences'}
             </button>

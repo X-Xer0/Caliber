@@ -11,13 +11,14 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import Header from '../components/Header';
-import JobCard from '../components/JobCard';
+import JobCard, { JobSheetHeader } from '../components/JobCard';
 import FilterPanel from '../components/FilterPanel';
-import { buildCsv } from '../lib/csv';
+import { downloadCsv } from '../lib/csv';
 import { formatSalary } from '../lib/format';
 import { safeJobUrl } from '../lib/jobUrl';
 import { parseTimePosted } from '../lib/timePosted';
-import '../App.css';
+import { EMPTY_FILTERS, hasActiveFilters as filtersActive, applyJobFilters } from '../lib/filters';
+import { postInteraction } from '../lib/interactions';
 
 function Dashboard() {
     const [jobs, setJobs] = useState([]);
@@ -33,18 +34,9 @@ function Dashboard() {
     const [showFilters, setShowFilters] = useState(false);
     const [sortBy, setSortBy] = useState('date');
     const [sortOrder, setSortOrder] = useState('desc');
-    const [filters, setFilters] = useState({
-        company: '',
-        location: '',
-        source: 'all',
-        roleFamily: '',
-        remoteType: '',
-        employmentType: '',
-        seniority: '',
-        salaryMin: '',
-        salaryMax: '',
-    });
+    const [filters, setFilters] = useState({ ...EMPTY_FILTERS });
     const [dashboardData, setDashboardData] = useState(null);
+    const [dashboardError, setDashboardError] = useState(false);
     const [interactionState, setInteractionState] = useState({});
     const [totalJobs, setTotalJobs] = useState(null);
     const viewedJobIdsRef = useRef(new Set());
@@ -99,8 +91,10 @@ function Dashboard() {
             const response = await axios.get('/api/profile/dashboard');
             if (response.data.success) {
                 setDashboardData(response.data.data);
+                setDashboardError(false);
             }
         } catch (err) {
+            setDashboardError(true);
             console.error('Error fetching dashboard data:', err);
         } finally {
             setDashboardLoading(false);
@@ -164,17 +158,7 @@ function Dashboard() {
             }
 
             if (runResults) {
-                setFilters({
-                    company: '',
-                    location: '',
-                    source: 'all',
-                    roleFamily: '',
-                    remoteType: '',
-                    employmentType: '',
-                    seniority: '',
-                    salaryMin: '',
-                    salaryMax: '',
-                });
+                setFilters({ ...EMPTY_FILTERS });
                 setShowFilters(false);
 
                 await refreshDashboard();
@@ -239,57 +223,7 @@ function Dashboard() {
     };
 
     const applyFiltersAndSort = () => {
-        let filtered = [...jobs];
-
-        if (filters.company) {
-            const needle = filters.company.toLowerCase();
-            filtered = filtered.filter(job =>
-                (job.company || '').toLowerCase().includes(needle)
-            );
-        }
-
-        if (filters.location) {
-            const needle = filters.location.toLowerCase();
-            filtered = filtered.filter(job =>
-                (job.location || '').toLowerCase().includes(needle)
-            );
-        }
-
-        if (filters.source && filters.source !== 'all') {
-            filtered = filtered.filter(
-                job => job.source?.toLowerCase() === filters.source.toLowerCase()
-            );
-        }
-
-        if (filters.roleFamily) {
-            filtered = filtered.filter(job => job.roleFamily === filters.roleFamily);
-        }
-
-        if (filters.remoteType) {
-            filtered = filtered.filter(job => job.remoteType === filters.remoteType);
-        }
-
-        if (filters.employmentType) {
-            filtered = filtered.filter(job => job.employmentType === filters.employmentType);
-        }
-
-        if (filters.seniority) {
-            filtered = filtered.filter(job => job.seniority === filters.seniority);
-        }
-
-        const salaryMinValue = Number(filters.salaryMin);
-        if (filters.salaryMin && Number.isFinite(salaryMinValue)) {
-            filtered = filtered.filter(
-                job => typeof job.salaryMax === 'number' && job.salaryMax >= salaryMinValue
-            );
-        }
-
-        const salaryMaxValue = Number(filters.salaryMax);
-        if (filters.salaryMax && Number.isFinite(salaryMaxValue)) {
-            filtered = filtered.filter(
-                job => typeof job.salaryMin === 'number' && job.salaryMin <= salaryMaxValue
-            );
-        }
+        const filtered = applyJobFilters([...jobs], filters);
 
         filtered.sort((left, right) => {
             let compareLeft;
@@ -324,16 +258,11 @@ function Dashboard() {
     };
 
     const clearAllFilters = () => {
-        setFilters({
-            company: '',
-            location: '',
-            source: 'all',
-        });
+        setFilters({ ...EMPTY_FILTERS });
         setShowFilters(false);
     };
 
-    const hasActiveFilters =
-        filters.company || filters.location || filters.source !== 'all';
+    const hasActiveFilters = filtersActive(filters);
 
     const exportToCSV = () => {
         if (filteredJobs.length === 0) {
@@ -341,9 +270,9 @@ function Dashboard() {
             return;
         }
 
-        const headers = ['Title', 'Company', 'Location', 'Salary', 'Source', 'URL'];
-        const csvContent = buildCsv(
-            headers,
+        downloadCsv(
+            `caliber-jobs-${new Date().toISOString().split('T')[0]}.csv`,
+            ['Title', 'Company', 'Location', 'Salary', 'Source', 'URL'],
             filteredJobs.map(job => [
                 job.title || 'N/A',
                 job.company || 'N/A',
@@ -353,16 +282,6 @@ function Dashboard() {
                 safeJobUrl(job.jobUrl),
             ]),
         );
-
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = window.URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = `caliber-jobs-${new Date().toISOString().split('T')[0]}.csv`;
-        document.body.appendChild(anchor);
-        anchor.click();
-        document.body.removeChild(anchor);
-        window.URL.revokeObjectURL(url);
 
         setSuccess(`Exported ${filteredJobs.length} jobs to CSV.`);
     };
@@ -423,11 +342,7 @@ function Dashboard() {
 
         try {
             setInteractionBusy(job._id, true);
-            await axios.post('/api/profile/interactions', {
-                jobId: job._id,
-                type: 'saved',
-                active: nextActive,
-            });
+            await postInteraction(job._id, 'saved', nextActive);
             syncJobState(job._id, { isSaved: nextActive });
         } catch (err) {
             setError('Failed to update saved jobs.');
@@ -442,11 +357,7 @@ function Dashboard() {
         viewedJobIdsRef.current.add(job._id);
 
         try {
-            await axios.post('/api/profile/interactions', {
-                jobId: job._id,
-                type: 'viewed',
-                active: true,
-            });
+            await postInteraction(job._id, 'viewed', true);
         } catch (err) {
             console.error('View interaction error:', err);
         }
@@ -456,11 +367,7 @@ function Dashboard() {
         if (job.isApplied) return;
 
         try {
-            await axios.post('/api/profile/interactions', {
-                jobId: job._id,
-                type: 'applied',
-                active: true,
-            });
+            await postInteraction(job._id, 'applied', true);
             syncJobState(job._id, { isApplied: true });
         } catch (err) {
             console.error('Apply interaction error:', err);
@@ -474,347 +381,338 @@ function Dashboard() {
     const appliedIdSet = new Set(dashboardData?.appliedJobIds || []);
 
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col">
+        <div className="min-h-screen flex flex-col">
             <Header
                 onScrape={triggerScrape}
                 scrapingLinkedIn={scrapingLinkedIn}
                 scrapingNaukri={scrapingNaukri}
             />
 
-            <main className="flex-1 max-w-7xl mx-auto px-4 py-8 w-full">
+            <main id="main-content" className="flex-1 max-w-[1200px] mx-auto px-4 py-8 w-full">
+                <h1 className="sr-only">Dashboard</h1>
                 {success && (
-                    <div className="mb-6 p-4 bg-slate-900 border border-slate-800 text-slate-100 rounded-lg animate-fade-in flex items-center gap-3">
-                        <CheckCircle size={20} className="flex-shrink-0 text-accent" />
-                        <span>{success}</span>
+                    <div role="status" className="banner border-l-pine">
+                        <CheckCircle size={20} aria-hidden="true" className="shrink-0 text-pine" />
+                        <span className="flex-1">{success}</span>
                         <button
                             type="button"
                             aria-label="Dismiss"
                             onClick={() => setSuccess(null)}
-                            className="ml-auto text-slate-400 hover:text-slate-100"
+                            className="p-2 -m-1 text-fade hover:text-ink"
                         >
-                            <X size={18} />
+                            <X size={18} aria-hidden="true" />
                         </button>
                     </div>
                 )}
 
                 {error && (
-                    <div className="mb-6 p-4 bg-slate-900 border border-slate-800 text-rose-500 rounded-lg animate-fade-in flex items-center gap-3">
+                    <div role="alert" className="banner border-l-danger">
                         <span className="flex-1">{error}</span>
                         <button
                             type="button"
                             aria-label="Dismiss"
                             onClick={() => setError(null)}
-                            className="text-slate-400 hover:text-slate-100"
+                            className="p-2 -m-1 text-fade hover:text-ink"
                         >
-                            <X size={18} />
+                            <X size={18} aria-hidden="true" />
                         </button>
                     </div>
                 )}
 
-                <div className="mb-8">
-                    <div className="flex flex-col sm:flex-row gap-4 mb-6">
-                        <form
-                            onSubmit={handleSearchSubmit}
-                            className="flex gap-2 flex-[2]"
+                <div className="flex flex-col xl:flex-row flex-wrap gap-3 mb-4">
+                    <form
+                        onSubmit={handleSearchSubmit}
+                        className="flex gap-2 flex-[2] min-w-[260px]"
+                    >
+                        <div className="flex-1 relative">
+                            <Search
+                                aria-hidden="true"
+                                className="absolute left-3 top-1/2 -translate-y-1/2 text-fade pointer-events-none"
+                                size={18}
+                            />
+                            <input
+                                type="text"
+                                aria-label="Search keywords, optionally comma-separated with a location"
+                                placeholder="Search, or type 'frontend, Delhi' to fetch fresh jobs"
+                                className="input-field pl-10"
+                                value={searchTerm}
+                                onChange={event => setSearchTerm(event.target.value)}
+                                disabled={scrapingFromSearch}
+                            />
+                            {searchTerm && !scrapingFromSearch && (
+                                <button
+                                    type="button"
+                                    aria-label="Clear search"
+                                    onClick={() => setSearchTerm('')}
+                                    className="absolute right-1 top-1/2 -translate-y-1/2 p-2 text-fade hover:text-ink transition-colors"
+                                >
+                                    <X size={16} aria-hidden="true" />
+                                </button>
+                            )}
+                        </div>
+                        <button
+                            type="submit"
+                            disabled={!searchTerm.trim() || scrapingFromSearch}
+                            className="btn-primary whitespace-nowrap"
                         >
-                            <div className="flex-1 relative">
-                                <Search
-                                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                                    size={18}
-                                />
-                                <input
-                                    type="text"
-                                    placeholder="Search and scrape: 'frontend' or 'frontend, delhi'"
-                                    className="w-full px-4 pl-10 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition-all"
-                                    value={searchTerm}
-                                    onChange={event => setSearchTerm(event.target.value)}
-                                    disabled={scrapingFromSearch}
-                                />
-                                {searchTerm && !scrapingFromSearch && (
-                                    <button
-                                        type="button"
-                                        aria-label="Clear search"
-                                        onClick={() => setSearchTerm('')}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-100 transition-colors"
-                                    >
-                                        <X size={16} />
-                                    </button>
-                                )}
-                            </div>
-                            <button
-                                type="submit"
-                                disabled={!searchTerm.trim() || scrapingFromSearch}
-                                className="px-4 py-2.5 bg-accent hover:bg-accent/90 disabled:bg-slate-700 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-all flex items-center gap-2 whitespace-nowrap text-sm"
-                            >
-                                {scrapingFromSearch ? (
-                                    <>
-                                        <Zap size={16} className="animate-spin" />
-                                        Scraping...
-                                    </>
-                                ) : (
-                                    <>
-                                        <Zap size={16} />
-                                        Search
-                                    </>
-                                )}
-                            </button>
-                        </form>
+                            {scrapingFromSearch ? (
+                                <>
+                                    <Zap size={16} aria-hidden="true" className="animate-spin" />
+                                    Fetching…
+                                </>
+                            ) : (
+                                <>
+                                    <Zap size={16} aria-hidden="true" />
+                                    Fetch jobs
+                                </>
+                            )}
+                        </button>
+                    </form>
 
+                    <div className="flex flex-wrap gap-2">
+                        <label htmlFor="sort-select" className="sr-only">Sort jobs</label>
                         <select
+                            id="sort-select"
                             value={`${sortBy}-${sortOrder}`}
                             onChange={event => {
                                 const [field, order] = event.target.value.split('-');
                                 setSortBy(field);
                                 setSortOrder(order);
                             }}
-                            className="px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition-all text-sm min-w-[160px]"
+                            className="input-field w-auto text-sm"
                         >
-                            <option value="date-desc">Newest First</option>
-                            <option value="date-asc">Oldest First</option>
-                            <option value="title-asc">Title A-Z</option>
-                            <option value="title-desc">Title Z-A</option>
-                            <option value="company-asc">Company A-Z</option>
-                            <option value="company-desc">Company Z-A</option>
-                            <option value="location-asc">Location A-Z</option>
-                            <option value="location-desc">Location Z-A</option>
+                            <option value="date-desc">Newest first</option>
+                            <option value="date-asc">Oldest first</option>
+                            <option value="title-asc">Title A–Z</option>
+                            <option value="title-desc">Title Z–A</option>
+                            <option value="company-asc">Company A–Z</option>
+                            <option value="company-desc">Company Z–A</option>
+                            <option value="location-asc">Location A–Z</option>
+                            <option value="location-desc">Location Z–A</option>
                         </select>
 
                         <button
+                            type="button"
                             onClick={() => setShowFilters(!showFilters)}
-                            className={`px-4 py-2.5 font-medium rounded-lg transition-all flex items-center gap-2 text-sm ${showFilters
-                                ? 'bg-accent text-white'
-                                : 'bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-800'
-                                }`}
+                            aria-expanded={showFilters}
+                            className="btn-secondary lg:hidden"
                         >
-                            <Filter size={16} />
+                            <Filter size={16} aria-hidden="true" />
                             Filters
                         </button>
 
                         {hasActiveFilters && (
                             <button
+                                type="button"
                                 onClick={clearAllFilters}
-                                className="px-4 py-2.5 bg-slate-900 border border-slate-700 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors flex items-center gap-2 text-sm"
+                                className="btn-secondary"
                             >
-                                <X size={16} />
+                                <X size={16} aria-hidden="true" />
                                 Reset
                             </button>
                         )}
 
                         <button
+                            type="button"
                             onClick={exportToCSV}
                             disabled={filteredJobs.length === 0}
-                            className="px-4 py-2.5 bg-slate-900 border border-slate-700 text-slate-300 rounded-lg hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2 text-sm"
+                            className="btn-secondary"
                         >
-                            <Download size={16} />
+                            <Download size={16} aria-hidden="true" />
                             Export
                         </button>
                     </div>
+                </div>
 
-                    {showFilters && (
+                <p className="text-sm text-fade mb-6 tabular-nums">
+                    {dashboardData?.metrics?.jobsFound ?? jobs.length} jobs ·{' '}
+                    {dashboardData?.metrics?.saved ?? 0} saved ·{' '}
+                    {dashboardData?.metrics?.applied ?? 0} applied
+                    {dashboardData?.hasProfile && (
+                        <> · profile {dashboardData?.profile?.profileCompletion ?? 0}%</>
+                    )}
+                </p>
+
+                <div className="lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6 lg:items-start">
+                    <aside className={showFilters ? 'block mb-6 lg:mb-0' : 'hidden lg:block'}>
                         <FilterPanel
                             filters={filters}
                             onFilterChange={setFilters}
                         />
-                    )}
-                </div>
+                    </aside>
 
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-8">
-                    <div className="bg-slate-900 border border-slate-800 rounded-lg shadow-md p-4 text-center">
-                        <div className="text-3xl font-bold text-accent">
-                            {dashboardData?.metrics?.jobsFound ?? jobs.length}
-                        </div>
-                        <div className="text-slate-400 mt-1 text-sm">Active Jobs</div>
-                    </div>
-                    <div className="bg-slate-900 border border-slate-800 rounded-lg shadow-md p-4 text-center">
-                        <div className="text-3xl font-bold text-accent">
-                            {dashboardData?.metrics?.saved ?? 0}
-                        </div>
-                        <div className="text-slate-400 mt-1 text-sm">Saved Jobs</div>
-                    </div>
-                    <div className="bg-slate-900 border border-slate-800 rounded-lg shadow-md p-4 text-center">
-                        <div className="text-3xl font-bold text-accent">
-                            {dashboardData?.metrics?.applied ?? 0}
-                        </div>
-                        <div className="text-slate-400 mt-1 text-sm">Applied</div>
-                    </div>
-                    <div className="bg-slate-900 border border-slate-800 rounded-lg shadow-md p-4 text-center">
-                        <div className="text-3xl font-bold text-accent">
-                            {dashboardData?.profile?.profileCompletion ?? 0}%
-                        </div>
-                        <div className="text-slate-400 mt-1 text-sm">Profile Strength</div>
-                    </div>
-                </div>
-
-                <section className="mb-10 bg-slate-900 border border-slate-800 rounded-lg shadow-md p-6">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
-                        <div>
-                            <h2 className="text-xl font-semibold text-slate-100">
-                                Personalized Matches
-                            </h2>
-                            <p className="text-sm text-slate-400 mt-1">
-                                Resume-driven recommendations from the intelligence engine.
-                            </p>
-                        </div>
-                        {dashboardData?.hasProfile ? (
-                            <div className="text-sm text-slate-400">
-                                {(dashboardData?.recommendations || []).length} recommendation
-                                {(dashboardData?.recommendations || []).length === 1 ? '' : 's'}
+                    <div className="min-w-0">
+                        <section aria-label="Personalized matches" className="sheet mb-6">
+                            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 px-4 py-3 bg-paper border-b border-line">
+                                <div>
+                                    <h2 className="text-[17px] font-bold text-ink">
+                                        Matches for your resume
+                                        {dashboardData?.hasProfile && (
+                                            <span className="text-fade font-semibold">
+                                                {' '}({(dashboardData?.recommendations || []).length})
+                                            </span>
+                                        )}
+                                    </h2>
+                                    <p className="text-[13px] text-fade mt-0.5">
+                                        Ranked against your profile from the current job feed.
+                                    </p>
+                                </div>
+                                {!dashboardData?.hasProfile && !dashboardLoading && !dashboardError && (
+                                    <Link to="/upload" className="btn-primary shrink-0">
+                                        Upload resume
+                                    </Link>
+                                )}
                             </div>
-                        ) : (
-                            <Link
-                                to="/upload"
-                                className="inline-flex items-center justify-center px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent/90 transition-colors text-sm font-medium"
-                            >
-                                Upload Resume
-                            </Link>
-                        )}
-                    </div>
 
-                    {dashboardLoading && (
-                        <div className="text-center py-8 text-slate-400">
-                            Loading your recommendations...
-                        </div>
-                    )}
+                            {dashboardLoading && (
+                                <div role="status" className="px-4 py-8 text-center text-fade">
+                                    Loading your recommendations…
+                                </div>
+                            )}
 
-                    {!dashboardLoading && !dashboardData?.hasProfile && (
-                        <div className="border border-dashed border-slate-700 rounded-lg p-8 text-center">
-                            <Briefcase className="mx-auto text-slate-600 mb-4" size={40} />
-                            <p className="text-slate-300 mb-2">
-                                Upload your resume to unlock personalized matches.
-                            </p>
-                            <p className="text-sm text-slate-500">
-                                We’ll extract your skills, infer likely roles, and rank the latest jobs against your profile.
-                            </p>
-                        </div>
-                    )}
+                            {!dashboardLoading && dashboardError && !dashboardData && (
+                                <div className="px-4 py-8 text-center">
+                                    <p className="text-ink mb-1">Couldn’t load your matches.</p>
+                                    <p className="text-sm text-fade mb-4">
+                                        Your profile was not changed. Try again in a moment.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={refreshDashboard}
+                                        className="btn-secondary"
+                                    >
+                                        Retry
+                                    </button>
+                                </div>
+                            )}
 
-                    {!dashboardLoading &&
-                        dashboardData?.hasProfile &&
-                        (dashboardData?.recommendations || []).length === 0 && (
-                            <div className="border border-dashed border-slate-700 rounded-lg p-8 text-center">
-                                <p className="text-slate-300 mb-2">
-                                    Your profile is ready, but we need more jobs to rank.
+                            {!dashboardLoading && !dashboardError && !dashboardData?.hasProfile && (
+                                <p className="px-4 py-8 text-center text-fade">
+                                    Upload your resume and Caliber will rank these jobs against your skills.
                                 </p>
-                                <p className="text-sm text-slate-500">
-                                    Scrape a fresh batch from LinkedIn or Naukri and your feed will update here.
+                            )}
+
+                            {!dashboardLoading &&
+                                dashboardData?.hasProfile &&
+                                (dashboardData?.recommendations || []).length === 0 && (
+                                    <p className="px-4 py-8 text-center text-fade">
+                                        Your profile is ready, but there are not enough matching jobs yet.
+                                        Fetch a fresh batch and your matches will appear here.
+                                    </p>
+                                )}
+
+                            {!dashboardLoading &&
+                                (dashboardData?.recommendations || []).length > 0 && (
+                                    <>
+                                        <JobSheetHeader scored />
+                                        {dashboardData.recommendations.map(item => (
+                                            <JobCard
+                                                key={item.job._id}
+                                                job={item.job}
+                                                recommendation={item}
+                                                onSave={handleToggleSave}
+                                                onApply={handleApply}
+                                                onView={handleView}
+                                                saving={Boolean(interactionState[item.job._id])}
+                                            />
+                                        ))}
+                                    </>
+                                )}
+                        </section>
+
+                        {isAnyScraping && (
+                            <div role="status" className="banner border-l-pine">
+                                <Zap aria-hidden="true" className="animate-spin text-pine shrink-0" size={20} />
+                                <span>Fetching jobs from LinkedIn and Naukri. This may take a moment.</span>
+                            </div>
+                        )}
+
+                        {loading && !isAnyScraping && (
+                            <div role="status" className="text-center py-16">
+                                <Zap aria-hidden="true" className="animate-spin mx-auto text-pine mb-4" size={40} />
+                                <p className="text-ink text-lg font-medium">Loading jobs…</p>
+                            </div>
+                        )}
+
+                        {!loading && !isAnyScraping && jobs.length === 0 && (
+                            <div className="sheet text-center py-16 px-4">
+                                <Briefcase aria-hidden="true" className="mx-auto text-fade mb-4" size={56} />
+                                <h2 className="text-xl font-semibold text-ink mb-2">No jobs yet</h2>
+                                <p className="text-fade mb-6">
+                                    Get started by fetching jobs from LinkedIn or Naukri.
                                 </p>
+                                <div className="flex flex-wrap justify-center gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => triggerScrape('linkedin')}
+                                        disabled={isAnyScraping}
+                                        className="btn-primary"
+                                    >
+                                        <Zap size={16} aria-hidden="true" className={scrapingLinkedIn ? 'animate-spin' : ''} />
+                                        {scrapingLinkedIn ? 'Fetching…' : 'LinkedIn'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => triggerScrape('naukri')}
+                                        disabled={isAnyScraping}
+                                        className="btn-secondary"
+                                    >
+                                        <Zap size={16} aria-hidden="true" className={scrapingNaukri ? 'animate-spin' : ''} />
+                                        {scrapingNaukri ? 'Fetching…' : 'Naukri'}
+                                    </button>
+                                </div>
                             </div>
                         )}
 
-                    {!dashboardLoading &&
-                        (dashboardData?.recommendations || []).length > 0 && (
-                            <div className="grid grid-cols-1 gap-4">
-                                {dashboardData.recommendations.map(item => (
-                                    <JobCard
-                                        key={item.job._id}
-                                        job={item.job}
-                                        recommendation={item}
-                                        onSave={handleToggleSave}
-                                        onApply={handleApply}
-                                        onView={handleView}
-                                        saving={Boolean(interactionState[item.job._id])}
-                                    />
-                                ))}
+                        {!loading && !isAnyScraping && jobs.length > 0 && filteredJobs.length === 0 && (
+                            <div className="sheet text-center py-16 px-4">
+                                <Search aria-hidden="true" className="mx-auto text-fade mb-4" size={56} />
+                                <h2 className="text-xl font-semibold text-ink mb-2">No matching jobs</h2>
+                                <p className="text-fade mb-6">
+                                    No jobs match the current filters.
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={clearAllFilters}
+                                    className="btn-primary mx-auto"
+                                >
+                                    <X size={16} aria-hidden="true" />
+                                    Clear all filters
+                                </button>
                             </div>
                         )}
-                </section>
 
-                {isAnyScraping && (
-                    <div className="mb-6 p-6 bg-slate-900 border border-slate-800 rounded-lg animate-fade-in">
-                        <div className="flex items-center justify-center gap-3">
-                            <Zap className="animate-spin text-accent" size={24} />
-                            <span className="text-slate-300 font-medium">
-                                Fetching jobs from LinkedIn and Naukri. This may take a moment.
-                            </span>
-                        </div>
+                        {!loading && !isAnyScraping && filteredJobs.length > 0 && (
+                            <section aria-label="All jobs">
+                                <p className="text-sm text-fade mb-3 tabular-nums">
+                                    Showing {filteredJobs.length} of {totalJobs ?? jobs.length} jobs
+                                </p>
+                                <div className="sheet">
+                                    <JobSheetHeader />
+                                    {filteredJobs.map(job => (
+                                        <JobCard
+                                            key={job._id}
+                                            job={{
+                                                ...job,
+                                                isSaved: job.isSaved ?? savedIdSet.has(job._id),
+                                                isApplied: job.isApplied ?? appliedIdSet.has(job._id),
+                                            }}
+                                            onSave={handleToggleSave}
+                                            onApply={handleApply}
+                                            onView={handleView}
+                                            saving={Boolean(interactionState[job._id])}
+                                        />
+                                    ))}
+                                </div>
+                            </section>
+                        )}
                     </div>
-                )}
-
-                {loading && !isAnyScraping && (
-                    <div className="text-center py-16">
-                        <Zap className="animate-spin mx-auto text-accent mb-4" size={48} />
-                        <p className="text-slate-100 text-lg font-medium">Loading jobs...</p>
-                    </div>
-                )}
-
-                {!loading && !isAnyScraping && jobs.length === 0 && (
-                    <div className="text-center py-16 bg-slate-900 border border-slate-800 rounded-lg shadow-md">
-                        <Briefcase className="mx-auto text-slate-700 mb-4" size={64} />
-                        <h3 className="text-xl font-semibold text-slate-100 mb-2">No Jobs Found</h3>
-                        <p className="text-slate-400 mb-6">
-                            Get started by scraping jobs from LinkedIn or Naukri.
-                        </p>
-                        <div className="flex justify-center gap-4">
-                            <button
-                                onClick={() => triggerScrape('linkedin')}
-                                disabled={isAnyScraping}
-                                className="auth-button flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                <Zap size={18} className={scrapingLinkedIn ? 'animate-spin' : ''} />
-                                {scrapingLinkedIn ? 'Scraping...' : 'Scrape LinkedIn'}
-                            </button>
-                            <button
-                                onClick={() => triggerScrape('naukri')}
-                                disabled={isAnyScraping}
-                                className="auth-button flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                <Zap size={18} className={scrapingNaukri ? 'animate-spin' : ''} />
-                                {scrapingNaukri ? 'Scraping...' : 'Scrape Naukri'}
-                            </button>
-                        </div>
-                    </div>
-                )}
-
-                {!loading && !isAnyScraping && jobs.length > 0 && filteredJobs.length === 0 && (
-                    <div className="text-center py-16 bg-slate-900 border border-slate-800 rounded-lg shadow-md">
-                        <Search className="mx-auto text-slate-700 mb-4" size={64} />
-                        <h3 className="text-xl font-semibold text-slate-100 mb-2">No Matching Jobs</h3>
-                        <p className="text-slate-400 mb-4">
-                            We couldn&apos;t find any jobs matching your filters.
-                        </p>
-                        <button
-                            onClick={clearAllFilters}
-                            className="auth-button flex items-center gap-2 mx-auto"
-                        >
-                            <X size={18} />
-                            Clear All Filters
-                        </button>
-                    </div>
-                )}
-
-                {!loading && !isAnyScraping && filteredJobs.length > 0 && (
-                    <>
-                        <div className="mb-4 flex items-center justify-between gap-4">
-                            <div className="text-sm text-slate-400">
-                                Showing {filteredJobs.length} of {totalJobs ?? jobs.length} jobs
-                            </div>
-                            <div className="text-sm text-slate-500">
-                                Sort: {sortBy} ({sortOrder})
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-1 gap-4 animate-slide-up">
-                            {filteredJobs.map(job => (
-                                <JobCard
-                                    key={job._id}
-                                    job={{
-                                        ...job,
-                                        isSaved: job.isSaved ?? savedIdSet.has(job._id),
-                                        isApplied: job.isApplied ?? appliedIdSet.has(job._id),
-                                    }}
-                                    onSave={handleToggleSave}
-                                    onApply={handleApply}
-                                    onView={handleView}
-                                    saving={Boolean(interactionState[job._id])}
-                                />
-                            ))}
-                        </div>
-                    </>
-                )}
+                </div>
             </main>
 
-            <footer className="bg-slate-900 border-t border-slate-800 py-6 mt-auto">
-                <div className="max-w-7xl mx-auto px-4 text-center text-slate-400">
-                    <p>&copy; 2026 Caliber. All rights reserved.</p>
+            <footer className="border-t border-line py-6 mt-auto">
+                <div className="max-w-[1200px] mx-auto px-4 text-center text-sm text-fade">
+                    <p>&copy; {new Date().getFullYear()} Caliber. All rights reserved.</p>
                 </div>
             </footer>
         </div>

@@ -60,17 +60,9 @@ npm install
 pnpm install
 ```
 
-3. Create `.env.local` file (copy from `.env.example`):
-
-```bash
-cp .env.example .env.local
-```
-
-4. Update API URL in `.env.local` if needed:
-
-```
-VITE_API_URL=http://localhost:5000/api
-```
+3. No environment file is needed: API calls use relative `/api/...`
+   paths, proxied to `http://localhost:5000` by `vite.config.js` in
+   development.
 
 ### Development
 
@@ -136,7 +128,7 @@ frontend/
 
 ## API Integration
 
-The frontend communicates with the backend API at the URL specified in `VITE_API_URL`.
+The frontend communicates with the backend API via relative `/api/...` paths (same-origin; the Vite dev server proxies them to port 5000).
 
 ### API Endpoints Used
 
@@ -184,11 +176,11 @@ Advanced filtering options:
 ## Styling
 
 - **Tailwind CSS** - Utility classes for responsive design
-- **Custom animations** - Fade-in and slide-up effects
-- **Component classes** - Reusable Tailwind components
+- **Custom animations** - Fade-in for status banners only
+- **Component classes** - Reusable Tailwind components (see `STYLING_GUIDE.md`)
   - `.btn-primary` - Primary button style
   - `.btn-secondary` - Secondary button style
-  - `.card` - Card component with shadow
+  - `.sheet` - Listing/form surface panel
   - `.input-field` - Form input styling
 
 ## Browser Support

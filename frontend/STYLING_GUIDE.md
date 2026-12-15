@@ -1,82 +1,63 @@
-# Caliber Auth Styling Guide (Dark-First)
+# Caliber Styling Guide — Result Sheet
 
-This guide summarizes the current auth styling and how to extend it across the site. It is written to align future UI with the same tone: calm, trustworthy, and understated.
+Caliber is a daily scanning tool, not a marketing site. The UI is a pale
+ledger sheet: jobs are rows in aligned columns (score, job, salary, posted,
+source, actions) so hundreds of listings can be compared by eye. Color is
+information or action, never decoration.
 
-## Design Intent
-- Calm, restrained, and professional.
-- Neutral-first palette with a single muted accent color.
-- No gradients, no glow, no glassmorphism, no heavy blur.
-- Clear hierarchy created by spacing and type, not color overload.
+## Tokens (`tailwind.config.js`)
 
-## Current Color System (Dark Mode)
-- Base background: deep slate (`bg-slate-950`).
-- Surface background: slightly lighter slate (`bg-slate-900`).
-- Borders: `border-slate-800`.
-- Primary text: `text-slate-100`.
-- Secondary text: `text-slate-400`.
-- Muted text: `text-slate-500`.
-- Accent (single color): `accent` token (currently `#4f46e5`).
-- Error text: `text-rose-500`.
+| Token | Hex | Role |
+|---|---|---|
+| `desk` | `#EDEFEA` | App background |
+| `sheet` | `#FFFFFF` | The one listing/form surface |
+| `paper` | `#F7F8F5` | Row hover wash, band headers |
+| `ink` | `#17211B` | Primary text, salary, headings |
+| `pine` | `#175E4C` | Primary actions, links, match score |
+| `marker` | `#F2C230` | Highlighter: match-bar fill, fresh tick, active-nav underline, focus halo. Never text |
+| `fade` | `#57665E` | Secondary text, labels |
+| `line` | `#D9DFDA` | Hairlines between sheet sections |
+| `danger` | `#B42318` | Errors |
+| `li` / `libg` | `#2456A6` / `#E8EEF8` | LinkedIn source label |
 
-### Usage Notes
-- Use the accent color only for actions, focus rings, and small highlights.
-- Buttons are solid accent, no gradients.
-- Avoid colored shadows or glowing effects.
+Source is always a text label; color is a redundant cue only (LinkedIn in
+`li` blue, Naukri in ink with a 3px `marker` tick).
 
-## Typography
-- Font: Inter (defined in Tailwind `fontFamily.sans`).
-- Headings: `font-semibold` with moderate sizes.
-- Avoid oversized headings or decorative text effects.
-- Trackable uppercase labels are used sparingly for small labels only.
+## Type
 
-## Layout and Spacing
-- Auth screens use a split layout for login/signup.
-- Card surfaces are subtle (rounded-lg, shadow-md, no blur).
-- Prefer `space-y-4` for form vertical rhythm.
-- Avoid excess empty space; use simple dividers (`bg-slate-800`) to structure sections.
+- One system font stack (`font-sans`); no webfont fetch at runtime.
+- Weights 400/600/700. Sentence case everywhere — no uppercase labels.
+- Numbers that align in columns (salary, score, dates, counts) use `tabular-nums`.
+- Scale: page h1 28px bold · row title 17px bold · company 14px semibold ·
+  meta 13px `fade` · salary 15px bold tabular · score 20px bold tabular `pine`.
 
-## Form and Component Styling
-- Inputs: `auth-input` class (rounded-lg, subtle border, accent focus ring).
-- Buttons: `auth-button` class (solid accent, disabled state, no scaling).
-- Links: `auth-link` class (accent text, subtle hover).
-- Error copy: inline and calm (`text-rose-500`).
+## Components (`index.css`)
 
-## Light Mode Conversion (If You Switch)
-When switching to light mode, keep the same intent and only flip the neutrals:
+- `.btn-primary` — solid `pine`, white text.
+- `.btn-secondary` — `sheet` with `line` border.
+- `.input-field` — `sheet` input, `pine` focus ring.
+- `.sheet` — bordered white panel; rows inside separate with `border-line`, no shadows.
+- `.banner` — status strip; `border-l-pine` success, `border-l-danger` error.
 
-### Light Mode Base Tokens
-- Base background: `bg-white` or `bg-slate-50`.
-- Surface background: `bg-white` or `bg-slate-100`.
-- Borders: `border-slate-200`.
-- Primary text: `text-slate-900`.
-- Secondary text: `text-slate-600`.
-- Muted text: `text-slate-500`.
-- Accent: keep the same `accent` token.
-- Error text: keep `text-rose-500`.
+Focus is global: ink outline plus a `marker` halo (`:focus-visible` in
+`index.css`). Keep `prefers-reduced-motion` handling intact. Motion is hover
+wash only — no entrance animations on rows.
 
-### Light Mode Rules
-- Keep the accent usage limited (CTAs, focus rings, small highlights).
-- Keep the same spacing and hierarchy.
-- Replace dark surfaces with light surfaces but do not add gradients.
+## Layout
 
-## What to Avoid (Strict)
-- No gradients (unless extremely subtle, but recommended to avoid entirely).
-- No neon glow, no shimmer, no glassmorphism.
-- No multiple accent colors or loud palettes.
-- No oversized hero-style typography or flashy effects.
+- One shared `Header` on every route (brand, nav with `marker` underline
+  for the active route, small scrape buttons when the page provides them).
+- Content left-aligned at `max-w-[1200px]`; job lists are a filter rail
+  (240px, sticky, always visible ≥lg) beside one sheet.
+- Mobile: rows stack (score + title, meta row beneath); filters collapse
+  behind a disclosure button.
 
-## Tailwind Tokens to Reuse
-- Accent color token: `accent` (single accent).
-- Font: `font-sans` (Inter).
-- Borders: `border-slate-800` (dark) / `border-slate-200` (light).
-- Surfaces: `bg-slate-900` (dark) / `bg-white` (light).
-- Text: `text-slate-100` (dark) / `text-slate-900` (light).
+## Rules
 
-## Practical Extension Rules
-- New components should follow the same border radius (rounded-lg) and shadow style (shadow-md).
-- Use 1-2 layers of depth max; avoid stacked translucent layers.
-- Keep interface quiet: spacing and text clarity before decoration.
-
----
-
-If you want a light mode theme officially added, create a second token set in Tailwind and switch via a `data-theme` attribute or class on the root.
+- No gradients, shadows-as-decoration, or nested cards. Depth is the
+  `desk` vs `sheet` value difference plus 1px `line` borders.
+- Radius: sheet 8px, controls 6px, tags 4px.
+- Every label has `htmlFor`/`id`; icon-only buttons have `aria-label` and
+  ≥40px targets; status text uses `role="status"`/`alert`.
+- Copy names the user's job in plain words ("Fetch jobs", "Matches for
+  your resume"), sentence case, no fabricated stats.
