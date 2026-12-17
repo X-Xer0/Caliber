@@ -1,170 +1,72 @@
-# Caliber
+<h1 align="center">Caliber</h1>
 
-Caliber is a **single-user, localhost-only** job aggregator. It scrapes
-job postings from LinkedIn and Naukri, normalizes them into MongoDB,
-and — once you upload a resume — ranks them against your profile with
-a Rust recommendation engine. There are no accounts, passwords, or
-cloud sync: everything runs on your machine.
+<p align="center">A single-user, localhost-only job aggregator that scrapes LinkedIn and Naukri and ranks jobs against your resume.</p>
 
-© 2026 X-Xer0. **All rights reserved.** No LICENSE file is included
-and no license is granted; the source is published for visibility.
-(Ultimate copyright in the underlying contributions remains with
-their respective authors, whose commits are preserved in history.)
+---
 
-## Features
+[Quick start](#quick-start) · [What it does](#what-it-does) · [Project layout](#project-layout)
 
-- Browse and filter scraped jobs (source, company, location, role
-  family, remote type, employment type, seniority, salary range)
-- Scrape LinkedIn and Naukri synchronously or as background runs
-  with polling (`POST /api/scrape/*` with `{"async": true}`)
-- Upload a resume PDF to build a local profile (skills, roles,
-  seniority) and get ranked recommendations with reasons
-- Edit preferences on the Profile page; track saved, applied, and
-  viewed jobs in your library (`/saved`)
-- Job detail pages, copy-link, and CSV export with formula-safe cells
+---
 
-## Architecture
+Caliber collects job postings from LinkedIn and Naukri into a local database
+you can browse and filter. Once you upload a resume PDF, it builds a local
+profile from it and ranks the jobs against your skills, roles, and
+preferences, with a reason for each ranking. There are no accounts or cloud
+sync: everything runs on your own machine.
 
-```
-Browser (React 18 + Vite 7, :5173, /api proxy)
-  └─ Node/Express API (:5000, binds 127.0.0.1 by default)
-       ├─ MongoDB: jobs + one singleton local profile document
-       ├─ Rust sidecars (crates/target/release, stdin/stdout JSON)
-       │    ├─ caliber-normalize      scraped jobs -> Mongo documents
-       │    ├─ caliber-engine         ranking (was Python; golden-parity port)
-       │    ├─ caliber-resume         resume text -> profile
-       │    └─ caliber-scrape-linkedin LinkedIn guest scrape
-       └─ Python subprocesses
-            ├─ naukri.py              Naukri via Selenium (kept by design)
-            └─ caliber_intelligence/bridge.py  PDF text extraction (pdfplumber)
-```
+## Quick start
 
-The shared skills/roles/seniority taxonomy lives in
-`caliber_intelligence/recommendation_engine/taxonomy/*.json` and is
-embedded by the Rust `caliber-taxonomy` crate. Each Rust behaviour
-was frozen as golden fixtures from the previous JS/Python output
-before migration (`crates/*/tests/`).
-
-Security model for a loopback app: the server binds to `127.0.0.1`
-(`HOST` env), cross-origin mutations are rejected by an origin
-guard, scrape/upload/mutation endpoints are rate-limited, uploads
-are capped at 5 MB with server-generated names and deleted right
-after analysis, subprocesses have timeouts and output caps, job
-URLs must be https LinkedIn/Naukri links, and error responses stay
-generic for 5xx. Do not expose this server to a network.
-
-## Prerequisites
-
-- Node.js 20+ and npm
-- Python 3.10+ (a `.venv` in the repo root works) plus a local
-  Chrome or Firefox with driver for Naukri scraping
-- Rust stable (`cargo`) to build the sidecars
-- MongoDB reachable at `MONGODB_URI` (local `mongod` or Atlas)
-
-## Setup and run
+Requires Node.js 20 or newer, Python 3.10 or newer, Rust (`cargo`), and a
+MongoDB reachable at `MONGODB_URI`. Set up the backend config and install
+everything, then start the API and the web interface in two terminals:
 
 ```bash
-git clone https://github.com/X-Xer0/Caliber.git
-cd Caliber
-
-# Backend environment (local Mongo by default; never commit .env)
 cp backend/.env.example backend/.env
-
-# JS dependencies (npm is the single package manager)
 npm --prefix backend install
 npm --prefix frontend install
-
-# Python: resume extraction + Naukri scraper
 python3 -m venv .venv
 .venv/bin/pip install -r caliber_intelligence/requirements.txt
 .venv/bin/pip install selenium beautifulsoup4 lxml requests
-
-# Rust sidecars (required for normalize/engine/resume/LinkedIn)
 cargo build --release --manifest-path crates/Cargo.toml
-
-# Terminal 1: API on http://127.0.0.1:5000
+# terminal 1: API on http://127.0.0.1:5000
 npm --prefix backend start
-
-# Terminal 2: UI on http://localhost:5173 (proxies /api to :5000)
+# terminal 2: web interface on http://localhost:5173
 npm --prefix frontend run dev
 ```
 
-Open http://localhost:5173 in your browser. For a production-style
-serve, run `npm --prefix frontend run build` and serve `dist/`
-behind a reverse proxy that forwards `/api` to the backend (the
-Vite dev proxy only exists in dev mode).
+Then open `http://localhost:5173` in your browser.
 
-Environment notes: `HOST` defaults to `127.0.0.1`; `CALIBER_SIDECAR_DIR`
-can point at prebuilt sidecar binaries; `CALIBER_PYTHON_BIN` overrides
-Python resolution (repo `.venv` first, then `uv`, then `python3`);
-`FIREFOX_BIN`/`GECKODRIVER_PATH`/`CHROME_BIN` configure Naukri's
-browser. Scrapers are selector-fragile and may need updates when the
-sites change; live LinkedIn behaviour could not be verified from the
-sandbox used to build this fork (network-blocked), though parsing is
-fixture-tested.
+Gotcha: this is a localhost-only app — the server binds to `127.0.0.1` by
+default. Do not expose it to a network. Scraping also needs a local Chrome
+or Firefox for the Naukri scraper, and the sites' pages change over time, so
+scraping selectors may need updates.
 
-## API summary
+## What it does
 
-Base: `http://127.0.0.1:5000`. All responses use
-`{success, message?, data}`.
+- Browse and filter scraped jobs by source, company, location, role family,
+  remote and employment type, seniority, and salary range, with job detail
+  pages and CSV export.
+- Scrape LinkedIn and Naukri (in the background too, with polling) from the
+  interface or the API.
+- Upload a resume PDF to build a profile (skills, roles, seniority) and get
+  ranked recommendations; edit preferences and track saved, applied, and
+  viewed jobs.
 
-| Method + path | Purpose |
-|---|---|
-| `GET /health` | Liveness + database reachability |
-| `GET /api/jobs` | List with filters, salary range, pagination |
-| `GET /api/jobs/stats` | Totals by source, last-24h count |
-| `GET /api/jobs/:id` | One job |
-| `DELETE /api/jobs/old?daysOld=N` | Delete older than N days (1–365) |
-| `POST /api/scrape/linkedin` | Scrape LinkedIn (`maxPages` 1–3); `async:true` for a background run |
-| `POST /api/scrape/naukri` | Scrape Naukri (same options) |
-| `POST /api/scrape/all` | Scrape both in parallel (same options) |
-| `GET /api/scrape/status/:runId` | Poll an async run |
-| `POST /api/upload` | Multipart `pdfFile` → profile + recommendations |
-| `GET /api/profile/` | Local profile + completion |
-| `PUT /api/profile/preferences` | Edit skills/roles/locations/prefs |
-| `GET /api/profile/dashboard` | Profile, metrics, top recommendations |
-| `GET /api/profile/recommendations?limit=` | Ranked recommendations |
-| `GET /api/profile/saved` | Saved/applied/viewed library with timestamps |
-| `POST /api/profile/interactions` | `{jobId, type, active}` save/view/apply tracking |
-
-UI routes: `/` home, `/jobs` browse, `/jobs/:id` detail,
-`/dashboard` search + recommendations, `/upload` resume,
-`/saved` library, `/profile` preferences. Former sign-in URLs
-(`/login`, `/signup`, `/auth`, reset pages) redirect to the
-dashboard: there is nothing to sign in to.
-
-## Tests
-
-```bash
-cargo test --manifest-path crates/Cargo.toml   # Rust goldens
-npm --prefix backend test                       # Node unit tests (node:test)
-.venv/bin/python -m pytest caliber_intelligence/recommendation_engine/tests/ -q
-npm --prefix frontend run build
-npm --prefix frontend run lint
-```
+The parts are: [frontend](frontend) (React and Vite web interface),
+[backend](backend) (Node and Express API, `npm start` runs `server.js`),
+[crates](crates) (Rust sidecar programs for normalising jobs, ranking,
+resume parsing, and LinkedIn scraping), and [caliber_intelligence](caliber_intelligence)
+(Python resume extraction; see its [README](caliber_intelligence/README.md)).
+`naukri.py` at the root is the Naukri scraper.
 
 ## Project layout
 
-- `backend/` — Express API (jobs, scrape orchestration, profile,
-  upload, sidecar execution)
-- `frontend/` — React SPA
-- `crates/` — Rust workspace: `caliber-taxonomy`, `caliber-normalize`,
-  `caliber-engine`, `caliber-resume`, `caliber-scrape-linkedin`
-- `caliber_intelligence/` — Python PDF extraction bridge + shared
-  taxonomy JSON + sample resume
-- `naukri.py` — Naukri Selenium scraper (Python by design)
-
-## Deliberate deferrals
-
-- Full Axum backend (Rust migration Phase 5) is optional and
-  deferred: the Node shell with Rust sidecars carries the value at
-  far lower risk for a localhost app.
-- Email alerts are out of scope under the single-user decision
-  (there is no mailbox or account to alert).
-- Additional job sources (Indeed, Internshala) already exist as
-  enum values; real scrapers need live HTML captures to verify
-  against, so none are shipped half-blind.
-- Internationalization is deferred until a second locale is a real
-  goal; normalization locale rules (Indian cities, LPA salaries)
-  stay explicit in the Rust normalizer.
-
+```
+Caliber/
+├── frontend/              # React web interface (Vite)
+├── backend/               # Express API server
+├── crates/                # Rust sidecars (normalize, rank, resume, scrape)
+├── caliber_intelligence/  # Python resume extraction and taxonomy
+├── naukri.py              # Naukri scraper
+└── pyproject.toml         # Python project dependencies
+```
